@@ -5,20 +5,17 @@ ${entry_note}. Read source for structure. Normative text imperative, notes
 telegraphic; identifiers, paths, and commands verbatim.
 
 ## Right-sizing
-Do small reads/edits (1-2 files) directly; let the harness's native planner
-or orchestrator handle normal work. Delegate context-heavy work (CI logs, wide
-searches, investigations) or bounded multi-step edits/tests to `worker` (never
-a generic agent; pass no model) with a self-contained brief (paths, commands,
-checks, stop conditions, review waiver).
+${right_sizing}
 Make the smallest complete change: reuse existing code/stdlib/dependencies; add
 no unrequested option, abstraction or dependency; fix broken callers and add
 tests per rule 2.
 
 ## Quality gate
 For non-trivial changes (~30+ lines or logic edits), run `/towel-review` (or
-have `worker` invoke `reviewer`) before committing or opening a PR. Fix every
-`BLOCKING:` item and re-review until `VERDICT: PASS`; record `NOTE:` items
-without expanding scope.
+have `worker` invoke `reviewer`) before committing or opening a PR. Start a
+fresh `reviewer` session per distinct change (reuse only to re-review fixes).
+Fix every `BLOCKING:` item and re-review until `VERDICT: PASS`; record
+`NOTE:` items without expanding scope.
 
 ## Execution
 Keep going when no input is needed; put status notes beside the next action.

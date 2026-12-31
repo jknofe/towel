@@ -178,8 +178,23 @@ def check_budget():
                 fail("budget", f"{label}: still names retired {retired!r}")
 
 
+def check_right_sizing():
+    for harness in HARNESSES:
+        text = content.render_agents_md("p", "d", harness)
+        if harness == "agy":
+            if "native planner" not in text or "orchestrator" not in text:
+                fail("right_sizing", f"{harness} missing native planner/orchestrator wording")
+        else:
+            if "native planner" in text or "orchestrator" in text:
+                fail("right_sizing", f"{harness} should not contain native planner/orchestrator")
+            if "3+ files" not in text or "web/doc fetches" not in text:
+                fail("right_sizing", f"{harness} missing concrete worker delegation triggers")
+        if "fresh `reviewer` session" not in text:
+            fail("right_sizing", f"{harness} missing fresh reviewer session guidance")
+
+
 def main():
-    for check in (
+    checks = (
         check_orphans,
         check_slots,
         check_unfilled,
@@ -189,7 +204,9 @@ def main():
         check_names,
         check_no_stray_injections,
         check_budget,
-    ):
+        check_right_sizing,
+    )
+    for check in checks:
         check()
     if failures:
         print(f"FAIL ({len(failures)})")
@@ -197,7 +214,8 @@ def main():
             print("  " + f)
         return 1
     print(f"ok: {len(all_templates())} templates, "
-          f"{len(rendered_artifacts())} rendered artifacts, 9 checks passed")
+          f"{len(rendered_artifacts())} rendered artifacts, "
+          f"{len(checks)} checks passed")
     return 0
 
 

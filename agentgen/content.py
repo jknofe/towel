@@ -22,6 +22,9 @@ def render_agents_md(project_name: str, description: str = "",
         generated_body = (f"{seed}<!-- Populated by /towel-explore. "
                           "Do not edit by hand. -->")
     hook_note = render.load(f"instructions/fragments/{harness}/hook-note.md")
+    right_sizing = render.load(
+        f"instructions/fragments/{harness}/right-sizing.md"
+    ).strip()
     return render.fill(
         "instructions/agents.md",
         ask_tool=ASK_TOOL[harness],
@@ -31,6 +34,7 @@ def render_agents_md(project_name: str, description: str = "",
         generated_body=generated_body,
         hook_note=hook_note,
         project_name=project_name,
+        right_sizing=right_sizing,
     )
 
 
