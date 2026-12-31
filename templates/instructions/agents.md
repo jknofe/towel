@@ -11,18 +11,17 @@ no unrequested option, abstraction or dependency; fix broken callers and add
 tests per rule 2.
 
 ## Quality gate
-For behavior, security, or logic changes (~30+ lines), run `/towel-review`
-(prefer `worker` invoking `reviewer`; skip trivial styling, copy, or config
-tweaks) before committing. Start a fresh `reviewer` session per change (reuse
-only for fixes). Fix every `BLOCKING:` item until `VERDICT: PASS`; record
-`NOTE:` items.
+For behavior, security, or logic changes (~30+ lines), `worker` runs
+`reviewer`; run `/towel-review` inline only for non-trivial direct edits
+(skip trivial styling, copy, or config). Start a fresh `reviewer` session per
+change (reuse only for fixes). Fix every `BLOCKING:` item until `VERDICT: PASS`;
+record `NOTE:` items.
 
 ## Execution
-Keep going when no input is needed; put status notes beside the next action.
-Ask all questions together with `${ask_tool}` only when blocked or before
-unrequested destructive actions (deleting data, force-pushing default branch,
-editing outside this repo). End every work run with `Blocked on me`, `Changed`,
-`Found` (skip on trivial Q&A).
+Keep going when no input is needed; put status beside the next action. Ask all
+questions together with `${ask_tool}` only when blocked or before destructive
+actions (deleting data, force-pushing default branch, editing outside this
+repo). End work runs with `Blocked on me`, `Changed`, `Found` (skip trivial Q&A).
 
 ## Protocol
 1. `.towel/notes.md` is loaded at session start (read if absent); open

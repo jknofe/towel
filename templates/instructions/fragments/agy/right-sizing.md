@@ -1,5 +1,6 @@
-Do quick questions and one-shot edits (<=3 tool calls, no test loop)
-directly; let the native planner or orchestrator handle normal work. Delegate
-to `worker` (never a generic agent; pass no model) when reading large files,
-editing non-trivial logic/tests, running an edit-test-fix loop (even in 1-2
-files), or pulling heavy context (logs, wide searches, web/doc fetches).
+Keep quick questions and one-shot edits (<=3 calls, no test loop) inline;
+let native planner or orchestrator run normal work. Delegate to `worker`
+(no model) for large reads, logic/tests, edit-test-fix loops (even 1-2 files),
+or heavy context (logs, web/doc fetches). Pass goal, checks, commit rules; do
+not pre-read code, waive review on code edits, or re-run passed checks. On a
+feature branch, let `worker` review and commit.

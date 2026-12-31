@@ -182,7 +182,7 @@ def check_budget():
 
 def check_right_sizing():
     for harness in HARNESSES:
-        text = content.render_agents_md("p", "d", harness)
+        text = " ".join(content.render_agents_md("p", "d", harness).split())
         if harness == "agy":
             if "native planner" not in text or "orchestrator" not in text:
                 fail("right_sizing", f"{harness} missing native planner/orchestrator wording")
@@ -191,8 +191,14 @@ def check_right_sizing():
                 fail("right_sizing", f"{harness} should not contain native planner/orchestrator")
             if "edit-test-fix loop" not in text or "web/doc fetches" not in text:
                 fail("right_sizing", f"{harness} missing concrete worker delegation triggers")
+        for phrase in ("pre-read code", "waive review on code edits", "re-run passed checks", "On a feature branch"):
+            if phrase not in text:
+                fail("right_sizing", f"{harness} missing hands-off delegation guard: {phrase}")
         if "fresh `reviewer` session" not in text:
             fail("right_sizing", f"{harness} missing fresh reviewer session guidance")
+    worker_text = " ".join((REPO / "templates/agents/worker.md").read_text(encoding="utf-8").split())
+    if "On a feature branch (when the brief asks to commit), commit after checks and `VERDICT: PASS`." not in worker_text:
+        fail("right_sizing", "worker.md missing feature-branch commit rule after checks and VERDICT: PASS")
 
 
 def main():
