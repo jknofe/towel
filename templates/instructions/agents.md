@@ -38,8 +38,9 @@ editing outside this repo). End every work run with `Blocked on me`, `Changed`,
 3. Commit `.towel/` in its own repo by explicit path:
    `git -C .towel add <paths> && git -C .towel commit -m "<summary>"`, never
    `add -A` or into the host repo.${hook_note}
-4. Never commit on or merge into the default branch unasked; work on a feature
-   branch and stop at it or its PR.
+4. Never commit on, push to, or merge into the default branch unasked; on a
+   feature branch, commit and push once checks and review pass, and stop at the
+   branch or its PR.
 5. Never add a `Co-Authored-By` trailer to a commit message.
 6. Tasks live in `.towel/tasks/<id>/task.md` (or `<id>.md`) as lightweight
    TODOs; `.towel/.current` (gitignored) marks an active one. On `do <id>` or
