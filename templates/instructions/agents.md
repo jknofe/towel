@@ -44,8 +44,12 @@ editing outside this repo). End every run with `Blocked on me`, `Changed`,
 4. Never commit on or merge into the default branch unasked; work on a feature
    branch and stop at it or its PR.
 5. Never add a `Co-Authored-By` trailer to a commit message.
-6. Optional multi-session checklists live as plain markdown under
-   `.towel/tasks/<id>.md`.
+6. Tasks live in `.towel/tasks/<id>/task.md` (or `<id>.md`) as lightweight
+   TODOs; `.towel/.current` (gitignored) marks an active one. On `do <id>` or
+   `/goal do <id>`, work it inline (delegating noisy steps to `worker`): set
+   `status: in-progress` and `.towel/.current`, tick `Done when`, run rule 2
+   checks and `/towel-review` for non-trivial diffs, set `status: done`, drop
+   `.towel/.current`, commit `.towel/`.
 
 ## Workflows
 | Command | What it does |
@@ -53,6 +57,7 @@ editing outside this repo). End every run with `Blocked on me`, `Changed`,
 | `/towel` | Manage setup, subagent models, upgrades, harness switches, and notes checks. |
 | `/towel-explore` | Ask what the code cannot tell you; record commands and rules below. |
 | `/towel-review` | Fresh-context read-only review of the current diff. |
+| `/towel-task` | Drop, list, or archive lightweight TODOs under `.towel/tasks/`. |
 
 ## Project requirements
 

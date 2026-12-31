@@ -297,7 +297,7 @@ def ensure_towel_gitignore(root: Path):
     gi = towel_dir / ".gitignore"
     lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
     have = {line.strip().rstrip("/") for line in lines}
-    add = [e for e in ("external/", ".upgrade-backup/", ".harness-backup/")
+    add = [e for e in ("external/", ".current", ".upgrade-backup/", ".harness-backup/")
            if e.rstrip("/") not in have]
     if not add:
         return
@@ -398,6 +398,8 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
           force, created, skipped)
     write(root / TOOLS_DIR / "notes_check.py",
           content.render_tool_notes_check(), force, created, skipped)
+    write(root / TOOLS_DIR / "tasks_list.py",
+          content.render_tool_tasks_list(), force, created, skipped)
 
     # Instructions file (preserves GENERATED:project-context).
     generated = extract_generated(root)

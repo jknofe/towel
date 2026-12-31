@@ -227,6 +227,10 @@ def render_tool_notes_check() -> str:
     return render.load("tools/notes_check.py")
 
 
+def render_tool_tasks_list() -> str:
+    return render.load("tools/tasks_list.py")
+
+
 def render_hook_git_guard() -> str:
     return render.load("hooks/git_guard.py")
 

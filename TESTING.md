@@ -16,6 +16,7 @@ for t in tests/test_*.py; do echo "=== $t ==="; python3 "$t" || exit 1; done
 | `tests/test_reviewer_guard.py` | Read-only shell allowlist (synced with `const.REVIEWER_SHELL`) and worker spawn guard on AGY and Claude Code |
 | `tests/test_session_hook.py` | `notes_session.py` SessionStart injection on AGY (`injectSteps.systemMessage`) and Claude Code (plain stdout) |
 | `tests/test_notes.py` | `notes_check.py` size caps, dead cited paths, broken/unlinked leaves, `--session` output |
+| `tests/test_tasks_list.py` | `tasks_list.py` table (`list`), `tree` dependencies/cycles, `.current` pointer, flags, nested & flat TODOs |
 | `tests/test_notes_link.py` | `notes_check.py --link` `.claude/rules/towel-notes-*.md` symlinks and legacy `ai-notes-*.md` cleanup |
 | `tests/test_models.py` | Probe-free `towel --models` with arbitrary provider/model strings and `inherit`/`clear` across `agy`, `opencode`, `claude` |
 | `tests/test_opencode_config.py` | `.opencode/opencode.json` user key preservation, `.ai/notes.md` -> `.towel/notes.md` rewrite, legacy compaction block removal |

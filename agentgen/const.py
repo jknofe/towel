@@ -32,14 +32,20 @@ GEN_BEGIN = ("<!-- BEGIN GENERATED:project-context "
              "(source: /towel-explore, requirements only, max 300 tokens) -->")
 GEN_END = "<!-- END GENERATED:project-context -->"
 
-# Three commands across all three harnesses (`towel-` prefix avoids clashing
+# Four commands across all three harnesses (`towel-` prefix avoids clashing
 # with Claude Code's built-in `/review` and any future `/explore`).
-SKILLS = ["towel", "towel-explore", "towel-review"]
-SKILL_EFFORT = {"towel": "low", "towel-explore": "medium", "towel-review": "high"}
+SKILLS = ["towel", "towel-explore", "towel-review", "towel-task"]
+SKILL_EFFORT = {
+    "towel": "low",
+    "towel-explore": "medium",
+    "towel-review": "high",
+    "towel-task": "low",
+}
 ARG_HINTS = {
     "towel": "[models|upgrade|switch <harness>|notes]",
     "towel-explore": "[focus]",
     "towel-review": "[focus]",
+    "towel-task": "[list|tree|add <id> <idea>|archive <id>]",
 }
 
 # Supported harnesses in v20.0 (copilot dropped).

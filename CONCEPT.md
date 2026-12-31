@@ -4,7 +4,9 @@
 to **`towel`** (`.ai/` -> `.towel/`, `init-agent` -> `towel`). v20.0 keeps
 what real usage across 10 repositories proved valuable (durable cross-session
 notes in `.towel/notes.md`, fresh-context read-only `reviewer` + `/towel-review`,
-context-isolating `worker`, `/towel`, `/towel-explore`, and deterministic git/notes hooks) on the three
+context-isolating `worker`, `/towel`, `/towel-explore`, lightweight `/towel-task`
+TODO dropbox worked inline via `do <id>` / `/goal do <id>`, and deterministic
+git/notes hooks) on the three
 harnesses with full native hook and subagent parity (**Antigravity `agy`**,
 **OpenCode**, **Claude Code**). Dropped: GitHub Copilot, the `/task` state
 machine and `tasks.py`, `/framework-update` and `updater`, `/framework-models`

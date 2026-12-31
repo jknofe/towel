@@ -26,5 +26,7 @@ Common commands:
   `towel --harness <target> -y`, then tell the user to start the target CLI.
 - **Notes check / Claude rule links:**
   `python3 ${tools_dir}/notes_check.py [--link]`
+- **TODO list / tree:**
+  `python3 ${tools_dir}/tasks_list.py [tree]`
 
 Request: ${arg_focus}

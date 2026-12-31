@@ -50,6 +50,7 @@ def rendered_artifacts():
     for fn in (
         "render_tool_probe",
         "render_tool_notes_check",
+        "render_tool_tasks_list",
         "render_hook_git_guard",
         "render_hook_towel_repo_clean",
         "render_hook_notes_session",
@@ -95,6 +96,7 @@ def check_python():
     for fn in (
         "render_tool_probe",
         "render_tool_notes_check",
+        "render_tool_tasks_list",
         "render_hook_git_guard",
         "render_hook_towel_repo_clean",
         "render_hook_notes_session",

@@ -49,6 +49,7 @@ def main():
         ".towel/notes.md",
         ".towel/tools/probe.py",
         ".towel/tools/notes_check.py",
+        ".towel/tools/tasks_list.py",
         ".towel/towel.json",
         ".agents/hooks.json",
         ".agents/hooks/git_guard.py",
@@ -63,6 +64,7 @@ def main():
         ".agents/skills/towel/SKILL.md",
         ".agents/skills/towel-explore/SKILL.md",
         ".agents/skills/towel-review/SKILL.md",
+        ".agents/skills/towel-task/SKILL.md",
     ]
     for rel in expected:
         check((root / rel).is_file(), f"missing {rel}")
@@ -72,7 +74,7 @@ def main():
     check(not (root / ".opencode").exists(), "agy emits no .opencode/")
 
     # Skills have valid lowercase hyphenated name + description only.
-    for sk in ("towel", "towel-explore", "towel-review"):
+    for sk in ("towel", "towel-explore", "towel-review", "towel-task"):
         fm = frontmatter((root / f".agents/skills/{sk}/SKILL.md").read_text())
         check(f"name: {sk}" in fm, f"{sk} skill has name")
         check("description:" in fm, f"{sk} skill has description")

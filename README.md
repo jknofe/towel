@@ -21,7 +21,7 @@ Just like a hitchhiker's towel, it is small, light, has almost no moving parts, 
 | Component | `agy` | `opencode` | `claude` |
 |---|---|---|---|
 | Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
-| Commands | `.agents/skills/{towel,towel-explore,towel-review}/SKILL.md` | `.opencode/commands/{towel,towel-explore,towel-review}.md` | `.claude/skills/{towel,towel-explore,towel-review}/SKILL.md` |
+| Commands | `.agents/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` | `.opencode/commands/{towel,towel-explore,towel-review,towel-task}.md` | `.claude/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` |
 | Auto-load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`) |
 | Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
 | Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
@@ -60,6 +60,7 @@ All commands use the `towel-` prefix so they never clash with built-in slash com
 - **`/towel [models|upgrade|switch <harness>|notes]`** — lightweight CLI guide so the agent can check/change models, upgrade or migrate `.ai/` -> `.towel/`, switch harnesses, and run `notes_check.py`.
 - **`/towel-explore [focus]`** — runs `.towel/tools/probe.py`, asks what the code cannot tell it (exact check commands, required/forbidden tools, unwritten rules, domain terms), and writes the requirements block in `AGENTS.md` plus `.towel/notes.md`.
 - **`/towel-review [focus]`** — spawns the fresh-context, read-only `reviewer` subagent on the current diff with your stated goal and check outputs, then fixes any `BLOCKING:` items until `VERDICT: PASS`.
+- **`/towel-task [list|tree|add <id> <idea>|archive <id>]`** — lightweight cross-session TODO dropbox under `.towel/tasks/` (compatible with v15.7 `<id>/task.md` and flat `<id>.md`). There is no `/towel-task do`: run tasks inline with `do <id>` or unattended with `/goal do <id>`.
 
 ### Free model selection (`towel --models`)
 
@@ -83,6 +84,7 @@ On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neo
 
 - **`.towel/tools/probe.py`** — detects build/test/lint commands, manifests, and existing docs for `/towel-explore`.
 - **`.towel/tools/notes_check.py`** — checks `.towel/notes.md` size cap (100 lines / 8,000 bytes), dead cited repo paths, missing leaf links, and unlinked leaves under `.towel/notes/`. Pass `--session` for `SessionStart` injection or `--link` for Claude Code `.claude/rules/towel-notes-*.md` symlinks.
+- **`.towel/tools/tasks_list.py`** — read-only TODO table (`list`) and dependency tree (`tree`) for `.towel/tasks/`, flagging blocked, stale, and done-with-unchecked items.
 - **`git_guard.py`** — blocks `git merge` on the default branch, `git push` targeting it, `gh pr merge`, and any commit carrying a `Co-Authored-By` trailer.
 - **`towel_repo_clean.py`** — blocks ending a turn while `.towel/` has uncommitted changes (and heals a missing `.towel/.git`).
 - **`notes_session.py`** — injects `.towel/notes.md` (and up to 3 freshness flags) at session start on AGY and Claude Code.
@@ -102,7 +104,7 @@ Re-running `towel -y` (or switching harness with `towel --harness <new> -y`) rep
 ## What was dropped in v20.0
 
 - GitHub Copilot harness (`copilot`)
-- `/task` state machine, `.ai/agent/task/*`, and 1,922-line `tasks.py` (use native `/plan`, `/goal`, `/swarm`, or optional plain markdown in `.towel/tasks/<id>.md`)
+- Heavy `/task` state machine, `.ai/agent/task/*`, and 1,922-line `tasks.py` (replaced by lightweight `/towel-task` TODO dropbox + `tasks_list.py`, worked inline via `do <id>` or `/goal do <id>`)
 - `/framework-update` and the `updater` subagent (replaced by deterministic `towel -y`)
 - `/framework-models` and headless model probing (replaced by probe-free `towel --models`)
 - `context_watch.py`, compaction TUI alert, and OpenCode compaction plugin machinery
