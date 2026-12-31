@@ -1,34 +1,8 @@
 #!/usr/bin/env python3
-"""Regression tests for switching an existing scaffold's harness.
+"""Tests for harness switching and v15.7 `.ai/` -> v20.0 `.towel/` migration.
 
 Run: python3 tests/test_harness_switch.py
-
-Stdlib only. Scaffolds into throwaway directories and runs the real CLI, so
-what is under test is the command a user actually types.
-
-What it pins down, in order of how badly it would hurt to get wrong:
-
-  no_two_live_sets   the old harness's command files must not survive the
-                     switch. Two live sets answer the same slash commands out
-                     of an AGENTS.md that now describes only one of them, and
-                     the user cannot tell which one ran.
-  user_files_kept    a skill the user added next to the framework's is theirs.
-                     The generator only retires what its own stamp recorded,
-                     because guessing wrong here deletes someone's work.
-  recoverable        retired files are moved into the backup, never deleted.
-  content_preserved  notes and the project-context section survive, as in any
-                     other re-init.
-  stamp_follows      the stamp records the new harness and only live files.
-  not_a_switch       re-running with the same harness retires nothing.
-  refusable          a switch is never silent: without -y it needs a yes, and
-                     a non-TTY run (no yes available) writes nothing at all.
-  identity_kept      the project name and description survive a re-run that
-                     does not repeat them. They live only in the stamp once
-                     /explore has overwritten the seeded context, so a run
-                     that cannot read them back renames the project to its
-                     directory and blanks the one-liner.
 """
-
 import json
 import subprocess
 import sys
@@ -36,209 +10,156 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FW = REPO / "init_agent.py"
-BACKUP = ".ai/agent/.harness-backup"
+TOWEL = REPO / "towel.py"
 
-failures = []
-
-
-def fail(test, msg):
-    failures.append(f"[{test}] {msg}")
+FAILS = []
+N = [0]
 
 
-def run(root: Path, *args, stdin: str = None):
-    return subprocess.run([sys.executable, str(FW), "--name", "t",
-                           "--description", "d", *args],
-                          cwd=str(root), capture_output=True, text=True,
-                          input=stdin)
+def check(cond, msg):
+    N[0] += 1
+    if not cond:
+        FAILS.append(msg)
 
 
-def make_scaffold(tmp: Path, harness: str, seq: int) -> Path:
-    root = tmp / f"proj{seq}-{harness}"
-    root.mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", "."], cwd=str(root), check=True)
-    r = run(root, "--harness", harness, "-y")
-    if r.returncode != 0:
-        raise RuntimeError(f"scaffold failed: {r.stderr}")
-    return root
+def run_towel(root, *args):
+    return subprocess.run(
+        [sys.executable, str(TOWEL), *args],
+        cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    )
 
 
-def detect_harness(root: Path) -> str:
-    r = subprocess.run([sys.executable, str(FW), "--detect"], cwd=str(root),
-                       capture_output=True, text=True)
-    return json.loads(r.stdout)["harness"]
+def make_legacy_v15(root):
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
+    # Build a realistic v15.7 OpenCode scaffold with git history inside .ai/.
+    (root / ".ai/agent/tools").mkdir(parents=True)
+    (root / ".ai/agent/task").mkdir(parents=True)
+    (root / ".ai/notes").mkdir(parents=True)
+    (root / ".ai/tasks/my-task").mkdir(parents=True)
+    (root / ".opencode/commands").mkdir(parents=True)
+    (root / ".opencode/agents").mkdir(parents=True)
+    (root / ".opencode/hooks").mkdir(parents=True)
+    (root / ".opencode/plugins").mkdir(parents=True)
 
-
-def stamp(root: Path) -> dict:
-    return json.loads((root / ".ai/agent/framework.json").read_text())
-
-
-def test_switch(tmp: Path):
-    root = make_scaffold(tmp, "claude", 1)
-
-    # A skill of the user's own, sitting next to the framework's.
-    mine = root / ".claude/skills/my-own/SKILL.md"
-    mine.parent.mkdir(parents=True, exist_ok=True)
-    mine.write_text("mine\n")
-    notes = root / ".ai/notes.md"
-    notes.write_text(notes.read_text() + "\nHAND EDIT\n")
-    agents = root / "AGENTS.md"
-    agents.write_text(agents.read_text().replace(
-        "<!-- Populated by /explore. Do not edit by hand. -->",
-        "MODULE MAP: hand filled."))
-
-    r = run(root, "--harness", "copilot", "-y")
-    if r.returncode != 0:
-        fail("switch", f"exit {r.returncode}: {r.stderr}")
-        return
-
-    if not (root / ".github/prompts/explore.prompt.md").exists():
-        fail("switch", "new harness prompt files not written")
-    if not (root / ".github/hooks/git_guard.py").exists():
-        fail("switch", "new harness hooks not written")
-
-    for gone in (".claude/skills/explore/SKILL.md", ".claude/settings.json"):
-        if (root / gone).exists():
-            fail("no_two_live_sets", f"{gone} survived the switch")
-
-    if not mine.exists():
-        fail("user_files_kept", "a user-added skill was retired")
-    if "my-own" not in r.stdout:
-        fail("user_files_kept", "user-added skill not reported as left behind")
-
-    for kept in (".claude/skills/explore/SKILL.md", ".claude/settings.json"):
-        if not (root / BACKUP / "claude" / kept).exists():
-            fail("recoverable", f"{kept} not in the backup")
-
-    if "HAND EDIT" not in notes.read_text():
-        fail("content_preserved", "notes.md was reverted")
-    if "MODULE MAP" not in agents.read_text():
-        fail("content_preserved", "project-context section was lost")
-    if ".github/prompts/" not in agents.read_text():
-        fail("content_preserved", "AGENTS.md still describes the old harness")
-
-    recorded = stamp(root)
-    if recorded["harness"] != "copilot":
-        fail("stamp_follows", f"harness is {recorded['harness']}")
-    stale = [f for f in recorded["framework_files"]
-             if f.startswith(".claude") or f == "CLAUDE.md"]
-    if stale:
-        fail("stamp_follows", f"stamp still lists old-harness files: {stale}")
-    missing = [f for f in recorded["framework_files"]
-               if not (root / f).exists()]
-    if missing:
-        fail("stamp_follows", f"stamp lists files that do not exist: {missing}")
-
-
-def test_to_and_from_opencode(tmp: Path):
-    """The switch both ways, with a user's own .opencode file beside ours."""
-    root = make_scaffold(tmp, "claude", 7)
-    if run(root, "--harness", "opencode", "-y").returncode != 0:
-        fail("opencode", "switch claude -> opencode failed")
-        return
-    for live in (".opencode/commands/task.md", ".opencode/opencode.json",
-                 ".opencode/plugins/llm-agent.js",
-                 ".opencode/plugins/llm-agent-alert/tui.js",
-                 ".opencode/hooks/git_guard.py"):
-        if not (root / live).is_file():
-            fail("opencode", f"missing after the switch: {live}")
-    if (root / ".claude/skills/task/SKILL.md").exists():
-        fail("opencode", "the claude command set stayed live")
-    if detect_harness(root) != "opencode":
-        fail("opencode", "--detect does not report opencode")
-    mine = root / ".opencode/commands/my-own.md"
-    mine.write_text("---\ndescription: mine\n---\nhi\n")
-    r = run(root, "--harness", "claude", "-y")
-    if r.returncode != 0:
-        fail("opencode", f"switch opencode -> claude failed: {r.stderr}")
-        return
-    if (root / ".opencode/commands/task.md").exists():
-        fail("opencode", "the opencode command set stayed live")
-    if not (root / BACKUP / "opencode/.opencode/plugins/llm-agent.js").exists():
-        fail("opencode", "the plugin did not reach the backup")
-    alert = Path(".opencode/plugins/llm-agent-alert/tui.js")
-    if (root / alert).exists() or not (root / BACKUP / "opencode" / alert).exists():
-        fail("opencode", "the TUI plugin was not retired to the backup")
-    if not mine.exists():
-        fail("opencode", "the user's own command was retired")
-    if "my-own.md" not in r.stdout:
-        fail("opencode", "the user's own command was not reported")
-
-
-def test_not_a_switch(tmp: Path):
-    root = make_scaffold(tmp, "copilot", 2)
-    r = run(root, "--harness", "copilot", "-y")
-    if "retired" in r.stdout or "Switched harness" in r.stdout:
-        fail("not_a_switch", "same harness triggered a switch")
-    if not (root / ".github/prompts/explore.prompt.md").exists():
-        fail("not_a_switch", "re-init lost the skills")
-
-
-def test_refusable(tmp: Path):
-    root = make_scaffold(tmp, "claude", 3)
-    before = sorted(p.name for p in root.iterdir())
-    r = run(root, "--harness", "copilot", stdin="n\n")
-    if r.returncode == 0:
-        fail("refusable", "declining the switch still returned success")
-    if (root / ".github").exists():
-        fail("refusable", "declining the switch still wrote the new harness")
-    if sorted(p.name for p in root.iterdir()) != before:
-        fail("refusable", "declining the switch changed the tree")
-
-
-def test_identity_kept(tmp: Path):
-    root = tmp / "fleet-repo"
-    root.mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", "."], cwd=str(root), check=True)
-    r = subprocess.run([sys.executable, str(FW), "--name", "Fleet Manager",
-                        "--description", "Terraform IaC for the fleet",
-                        "--harness", "claude", "-y"],
-                       cwd=str(root), capture_output=True, text=True)
-    if r.returncode != 0:
-        fail("identity_kept", f"scaffold failed: {r.stderr}")
-        return
-
-    # What /explore does: the seeded description is replaced by findings, so
-    # after this the stamp is the only place it still exists.
-    agents = root / "AGENTS.md"
-    body = agents.read_text()
-    start = body.index("-->", body.index("BEGIN GENERATED:project-context"))
-    end = body.index("<!-- END GENERATED:project-context")
-    agents.write_text(body[:start + 3] + "\nMODULE MAP: src/.\n" + body[end:])
-
-    # Re-run naming neither, then switch harness naming neither.
-    for args in (("--harness", "claude", "-y"), ("--harness", "copilot", "-y")):
-        r = subprocess.run([sys.executable, str(FW), *args],
-                           cwd=str(root), capture_output=True, text=True)
-        if r.returncode != 0:
-            fail("identity_kept", f"{args} failed: {r.stderr}")
-            return
-        recorded = stamp(root)
-        if recorded["project"] != "Fleet Manager":
-            fail("identity_kept",
-                 f"{args}: project became {recorded['project']!r}")
-        if recorded["description"] != "Terraform IaC for the fleet":
-            fail("identity_kept",
-                 f"{args}: description became {recorded['description']!r}")
-        title = agents.read_text().splitlines()[0]
-        if title != "# Agent: Fleet Manager":
-            fail("identity_kept", f"{args}: AGENTS.md title is {title!r}")
+    (root / ".ai/notes.md").write_text("# Project Notes\n- sentinel: towel-42\n")
+    (root / ".ai/notes/leaf.md").write_text("# Leaf\n- detail\n")
+    (root / ".ai/tasks/my-task/task.md").write_text("# My Task\n- [x] done\n")
+    (root / ".ai/agent/tools/tasks.py").write_text("# old tasks\n")
+    (root / ".ai/agent/task/create.md").write_text("# old create\n")
+    (root / ".opencode/commands/task.md").write_text("# old task cmd\n")
+    (root / ".opencode/agents/updater.md").write_text("# old updater\n")
+    (root / ".opencode/hooks/ai_repo_clean.py").write_text("# old hook\n")
+    (root / ".opencode/hooks/check_gate.py").write_text("# user custom hook\n")
+    (root / ".opencode/plugins/llm-agent.js").write_text("// old plugin\n")
+    (root / ".opencode/opencode.json").write_text(json.dumps({
+        "instructions": ["docs/custom.md", ".ai/notes.md"],
+        "model": "openai/gpt-5.4",
+        "compaction": {"auto": True, "background": False, "keep": {"tokens": 10000}},
+        "experimental": {"subagent_depth": 2},
+    }))
+    (root / "AGENTS.md").write_text(
+        "# Agent: demo\n\n"
+        "<!-- BEGIN GENERATED:project-context "
+        "(source: /explore, requirements only, max 300 tokens) -->\n"
+        "- test: pytest -q\n"
+        "<!-- END GENERATED:project-context -->\n"
+    )
+    stamp = {
+        "framework_version": "15.7",
+        "harness": "opencode",
+        "project": "demo",
+        "description": "demo app",
+        "framework_files": [
+            ".ai/agent/framework.json",
+            ".ai/agent/tools/tasks.py",
+            ".ai/agent/task/create.md",
+            ".opencode/commands/task.md",
+            ".opencode/agents/updater.md",
+            ".opencode/hooks/ai_repo_clean.py",
+            ".opencode/plugins/llm-agent.js",
+            ".opencode/opencode.json",
+            "AGENTS.md",
+        ],
+    }
+    (root / ".ai/agent/framework.json").write_text(json.dumps(stamp))
+    subprocess.run(["git", "-C", str(root / ".ai"), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(root / ".ai"), "add", "-A"], check=True)
+    subprocess.run(
+        ["git", "-C", str(root / ".ai"),
+         "-c", "user.name=t", "-c", "user.email=t@t",
+         "commit", "-q", "-m", "v15 init"], check=True,
+    )
+    subprocess.run(["git", "-C", str(root / ".ai"),
+                    "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-q", "--allow-empty", "-m", "v15 second"], check=True)
 
 
 def main():
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td)
-        test_switch(tmp)
-        test_not_a_switch(tmp)
-        test_refusable(tmp)
-        test_identity_kept(tmp)
-        test_to_and_from_opencode(tmp)
-    if failures:
-        print(f"FAIL ({len(failures)})")
-        for f in failures:
-            print("  " + f)
+    # 1. Same-harness upgrade: v15.7 opencode (.ai/) -> v20.0 opencode (.towel/).
+    oc = Path(tempfile.mkdtemp())
+    make_legacy_v15(oc)
+    r = run_towel(oc, "--harness", "opencode", "-y")
+    check(r.returncode == 0, f"oc upgrade exit 0: {r.stderr}")
+    check(not (oc / ".ai").exists() and (oc / ".towel/.git").is_dir(),
+          "oc: .ai moved to .towel with .git")
+    cnt = subprocess.run(["git", "-C", str(oc / ".towel"), "rev-list", "--count", "HEAD"],
+                         capture_output=True, text=True).stdout.strip()
+    check(int(cnt) >= 2, f"oc: git history preserved ({cnt} commits)")
+    check("sentinel: towel-42" in (oc / ".towel/notes.md").read_text(),
+          "oc: notes.md preserved")
+    check((oc / ".towel/notes/leaf.md").is_file(), "oc: leaf preserved")
+    check((oc / ".towel/tasks/my-task/task.md").is_file(), "oc: tasks preserved")
+    check("- test: pytest -q" in (oc / "AGENTS.md").read_text(),
+          "oc: GENERATED section preserved")
+    check(not (oc / ".opencode/commands/task.md").exists(),
+          "oc: retired task.md moved out")
+    check((oc / ".towel/.upgrade-backup/15.7/.opencode/commands/task.md").is_file(),
+          "oc: retired task.md backed up")
+    check((oc / ".towel/.upgrade-backup/15.7/.towel/agent/tools/tasks.py").is_file(),
+          "oc: retired tasks.py backed up")
+    check((oc / ".opencode/hooks/check_gate.py").is_file(),
+          "oc: user custom hook untouched")
+    oc_cfg = json.loads((oc / ".opencode/opencode.json").read_text())
+    check(oc_cfg["instructions"] == ["docs/custom.md", ".towel/notes.md"]
+          and oc_cfg.get("model") == "openai/gpt-5.4"
+          and "compaction" not in oc_cfg,
+          f"oc: opencode.json migrated cleanly: {oc_cfg}")
+
+    # 2. Cross-harness migration: v15.7 opencode (.ai/) -> v20.0 agy (.towel/).
+    agy = Path(tempfile.mkdtemp())
+    make_legacy_v15(agy)
+    r = run_towel(agy, "--harness", "agy", "-y")
+    check(r.returncode == 0, f"agy switch exit 0: {r.stderr}")
+    check(not (agy / ".ai").exists() and (agy / ".agents/hooks.json").is_file(),
+          "agy: migrated and .agents created")
+    check("sentinel: towel-42" in (agy / ".towel/notes.md").read_text(),
+          "agy: notes preserved")
+    check("- test: pytest -q" in (agy / "AGENTS.md").read_text(),
+          "agy: GENERATED section preserved")
+    check((agy / ".towel/.harness-backup/opencode/.opencode/opencode.json").is_file(),
+          "agy: old opencode files backed up")
+    check((agy / ".opencode/hooks/check_gate.py").is_file(),
+          "agy: user custom hook untouched")
+    check(".towel/" in (agy / ".gitignore").read_text().splitlines(),
+          "agy: .gitignore updated with .towel/")
+
+    # 3. Switch agy -> claude -> opencode.
+    r = run_towel(agy, "--harness", "claude", "-y")
+    check(r.returncode == 0 and (agy / ".claude/settings.json").is_file()
+          and (agy / "CLAUDE.md").is_file()
+          and not (agy / ".agents/hooks.json").exists(),
+          f"agy -> claude switch clean: {r.stderr}")
+
+    r = run_towel(agy, "--harness", "opencode", "-y")
+    check(r.returncode == 0 and (agy / ".opencode/plugins/towel.js").is_file()
+          and not (agy / ".claude/settings.json").exists(),
+          f"claude -> opencode switch clean: {r.stderr}")
+
+    if FAILS:
+        for m in FAILS:
+            print(f"FAIL {m}")
         return 1
-    print("ok: 5 harness-switch tests passed")
+    print(f"ok: harness switch & v15.7 migration, {N[0]} checks passed")
     return 0
 
 

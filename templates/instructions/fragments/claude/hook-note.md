@@ -1,5 +1,1 @@
- Hooks in `.claude/settings.json` block
-   ending a turn while `.ai` is dirty and block rules 5 and 6 at
-   the shell, but only when this repo is the active Claude project
-   directory; otherwise follow them by hand and never assume a hook
-   ran.
+ Hooks in `.claude/settings.json` inject `.towel/notes.md` at session start, block ending a turn while `.towel` is dirty, and block rules 4 and 5 at the shell, only when this repo is the active Claude project directory; otherwise follow them by hand and never assume a hook ran.

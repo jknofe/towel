@@ -1,275 +1,82 @@
-"""Every render_* entry point.
-
-These are thin: each one computes whatever varies on harness and hands the
-rest to a template under `templates/`. The prose itself is not here, which is
-the point. Adding a skill means adding a template file and a name to the
-roster in `const`, not editing a string in Python.
-"""
+"""Thin render_* entry points backed by templates under `templates/`."""
 
 import json
 
 from agentgen import render
-from agentgen.const import *  # noqa: F403  shared paths, markers, roster
-# `import *` skips underscore names; this one is internal but shared.
-from agentgen.const import _SKILL_DESCRIPTIONS
+from agentgen.const import *  # noqa: F403
+
 
 def _entry_note(harness: str) -> str:
-    """Where AGENTS.md tells the reader the commands live, per harness."""
-    if harness == "claude":
-        return "packaged as Agent Skills under `.claude/skills/`"
+    if harness == "agy":
+        return f"packaged as Agent Skills under `{AGY_DIR}/skills/`"
     if harness == "opencode":
         return f"exposed as commands under `{OPENCODE_DIR}/commands/`"
-    return "exposed as prompt files under `.github/prompts/`"
+    return "packaged as Agent Skills under `.claude/skills/`"
+
 
 def render_agents_md(project_name: str, description: str = "",
-                           harness: str = "claude",
-                           generated_body: str = None) -> str:
-    """AGENTS.md: requirements only (framework v7). The generated section
-    holds commands and rules; no overview of the codebase is written here or
-    anywhere else, and the source is read on demand (CONCEPT.md section 38)."""
+                     harness: str = "agy",
+                     generated_body: str = None) -> str:
     if generated_body is None:
         seed = f"{description}\n" if description else ""
         generated_body = (f"{seed}<!-- Populated by /explore. "
                           "Do not edit by hand. -->")
     hook_note = render.load(f"instructions/fragments/{harness}/hook-note.md")
-    entry_note = _entry_note(harness)
-    cli_note = ""
-    if harness == "copilot":
-        cli_note = render.load("instructions/fragments/copilot/cli-note.md")
-    return render.fill("instructions/agents.md",
-                       ask_tool=ASK_TOOL[harness],
-                       cli_note=cli_note,
-                       entry_note=entry_note,
-                       gen_begin=GEN_BEGIN,
-                       gen_end=GEN_END,
-                       generated_body=generated_body,
-                       hook_note=hook_note,
-                       project_name=project_name)
+    return render.fill(
+        "instructions/agents.md",
+        ask_tool=ASK_TOOL[harness],
+        entry_note=_entry_note(harness),
+        gen_begin=GEN_BEGIN,
+        gen_end=GEN_END,
+        generated_body=generated_body,
+        hook_note=hook_note,
+        project_name=project_name,
+    )
+
 
 def render_notes_stub() -> str:
     return render.fill("config/notes-stub.md")
 
-def render_update_body(harness: str, arg: str) -> str:
-    """Body of the /framework-update skill: an agent-driven framework update.
-
-    A scaffolder can only own files whole (regenerate or freeze), which is why
-    updating used to lose user edits, keep retired files, and never migrate the
-    shape of hand-filled content. Those are merge decisions, so the agent makes
-    them. The rule the whole procedure serves: what the project knows is the
-    expensive artifact, so an update migrates it and never re-derives it.
-
-    Varies on harness, which decides which framework files exist to merge:
-    settings, hooks and skills on claude, prompt files and hooks on copilot,
-    commands, config and the plugin on opencode, and where the reference's own copy of
-    this skill sits.
-
-    The migrate list is frozen into every project at the version it was
-    scaffolded with, so a project running this skill never knows the
-    migrations of the version it is moving to. The body therefore defers to
-    the reference's copy, which does (CONCEPT.md section 40).
-    """
-    if harness == "claude":
-        reference_skill = ".claude/skills/framework-update/SKILL.md"
-        backup_paths = "AGENTS.md, CLAUDE.md and `.claude/`"
-        merge_cases = (
-            "     - `.claude/settings.json`: permission entries and hooks a user\n"
-            "       added are not framework state. Union them with the\n"
-            "       reference's; drop only entries the reference retired. A\n"
-            "       framework hook the project lacks, such as `SessionStart`\n"
-            "       (the notes hub, 12.21), is added with its script.\n"
-            "     - `autoMemoryEnabled` in `.claude/settings.json`: a value the\n"
-            "       project already has, `true` or `false`, is the user's and\n"
-            "       stays. The reference's `false` only fills a file that has\n"
-            "       no such key.\n"
-            "     - AGENTS.md outside the GENERATED markers: project-specific\n"
-            "       rules a user appended below the framework text.\n"
-            "     - skills, hooks, or sub-agents present here but not in the\n"
-            "       reference: the user's own, unless the generator's history\n"
-            "       says otherwise. Settle it with the orphan test below rather\n"
-            "       than assuming either way.\n")
-        verify_extra = (
-            "   - `.claude/settings.json` parses as JSON and every hook command\n"
-            "     it names points at a file that exists.\n"
-            "   - `CLAUDE.md` imports AGENTS.md. Do not judge it: run\n"
-            "     `python3 \"$LLM_AGENT_HOME/init_agent.py\" --ensure-agents-import`\n"
-            "     in the project root and put its one line (`CLAUDE.md: created`,\n"
-            "     `appended` or `unchanged`) in the report. It is the user's\n"
-            "     file, not framework output: never delete it, and never merge\n"
-            "     or overwrite it from the reference.\n"
-            f"   - Path-scoped notes (section 89): run `python3 {TOOLS_DIR}/tasks.py\n"
-            "     notes --link` in the project root, after the files above are\n"
-            "     updated, and put its output in the report. It links the notes\n"
-            "     leaves that have `paths:` into `.claude/rules/` and touches\n"
-            "     nothing else there.\n")
-    elif harness == "opencode":
-        reference_skill = f"{OPENCODE_DIR}/commands/framework-update.md"
-        backup_paths = f"AGENTS.md and `{OPENCODE_DIR}/`"
-        merge_cases = (
-            f"     - `{OPENCODE_DIR}/opencode.json`: permission rules and other\n"
-            "       settings a user added are not framework state. Union them\n"
-            "       with the reference's; drop only rules the reference retired.\n"
-            f"     - `instructions` in `{OPENCODE_DIR}/opencode.json`: entries the\n"
-            "       project already has stay, in their order. The reference's\n"
-            "       `.ai/notes.md` is added once when missing, never twice.\n"
-            f"     - `experimental` in `{OPENCODE_DIR}/opencode.json`: keys the\n"
-            "       project already has stay; `subagent_depth` is at least `2`\n"
-            "       so the worker can spawn the reviewer.\n"
-            f"     - `{OPENCODE_DIR}/plugins/llm-agent.js`: a hook a user added\n"
-            "       here, such as a lint gate, is not framework state. Keep it.\n"
-            "     - AGENTS.md outside the GENERATED markers: project-specific\n"
-            "       rules a user appended below the framework text.\n"
-            "     - commands, agents or plugins present here but not in the\n"
-            "       reference: the user's own, unless the generator's history\n"
-            "       says otherwise. Settle it with the orphan test below rather\n"
-            "       than assuming either way.\n")
-        verify_extra = (
-            f"   - `{OPENCODE_DIR}/opencode.json` parses as JSON, and the\n"
-            f"     scripts under `{OPENCODE_DIR}/hooks/` that\n"
-            f"     `{OPENCODE_DIR}/plugins/llm-agent.js` runs exist.\n")
-    else:
-        reference_skill = ".github/prompts/framework-update.prompt.md"
-        backup_paths = (f"AGENTS.md, `.github/prompts/` and "
-                        f"`{COPILOT_HOOKS_DIR}/`")
-        merge_cases = (
-            f"     - `{COPILOT_HOOKS_DIR}/llm-agent.json`: hook entries a user\n"
-            "       added are not framework state. Union them with the\n"
-            "       reference's; drop only entries the reference retired.\n"
-            "     - AGENTS.md outside the GENERATED markers: project-specific\n"
-            "       rules a user appended below the framework text.\n"
-            "     - prompt files under `.github/prompts/` or hooks under\n"
-            f"       `{COPILOT_HOOKS_DIR}/` present here but not in the\n"
-            "       reference: the user's own, unless the generator's history\n"
-            "       says otherwise. Settle it with the orphan test below rather\n"
-            "       than assuming either way.\n")
-        verify_extra = (
-            f"   - `{COPILOT_HOOKS_DIR}/llm-agent.json` parses as JSON and every\n"
-            "     hook command it names points at a file that exists.\n")
-
-    # Step 0's hand-off (CONCEPT.md sections 64 and 106): the harness's
-    # sub-agent, always.
-    handoff = (
-        "   - Spawn a fresh `updater` sub-agent, passing no\n"
-        "     model (its file names one), with the prompt `Run the framework\n"
-        "     update inline.` (`Run the framework update inline, dry-run.`\n"
-        "     with `dry-run`). When the harness returns from the spawn\n"
-        "     before the updater has finished, wait for its last line\n"
-        "     before you check anything.\n")
-
-    owned = ("`.ai/notes.md`, `.ai/notes/<topic>.md`, task files under\n"
-             "`.ai/tasks/`, and the `GENERATED:project-context` section of\n"
-             "AGENTS.md")
-    migrate = (
-        "   - Framework 12.19 ensures a claude project's `CLAUDE.md` imports\n"
-        "     `@AGENTS.md` (Claude Code reads AGENTS.md itself only when no\n"
-        "     CLAUDE.md or CLAUDE.local.md exists in the working directory or\n"
-        "     above it). A claude project's `CLAUDE.md` is never retired,\n"
-        "     whatever the recorded file list says: it holds the `@AGENTS.md`\n"
-        "     import, and the user may have added text. Step 5 runs\n"
-        "     `init_agent.py --ensure-agents-import`, which creates it,\n"
-        "     appends the import to one that lacks it, or leaves one that has\n"
-        "     it.\n"
-        "   - Notes leaves under `.ai/notes/` are user content: an update\n"
-        "     never deletes a leaf or removes its pointer from `.ai/notes.md`.\n"
-        "   - A changed task format: bring existing `.ai/tasks/<id>/task.md`\n"
-        "     files up to it, keeping every goal, criterion, step, and\n"
-        "     finding intact.\n"
-        "   - Moved or renamed directories: `git mv` inside `.ai` so the notes\n"
-        "     history survives the move.\n")
-    if harness == "opencode":
-        migrate += (
-            f"   - Framework 15.6 replaces 15.4's `compaction` block (`auto: false`,\n"
-            "     `keep.tokens: 0`) with `auto: true`, `background: false` and\n"
-            "     `keep.tokens: 10000`: OpenCode's own trigger and overflow\n"
-            "     recovery stay as the safety net. A block equal to 15.4's is the\n"
-            "     framework's and is replaced; any other is the project's.\n"
-            f"   - Framework 15.4 adds lean `compaction` defaults in `{OPENCODE_DIR}/opencode.json`.\n"
-            "     Compare the pre-update backup to the reference. Fill missing fields\n"
-            "     from the reference, including `keep.tokens`. If the project set\n"
-            "     `buffer` or an explicit `auto`, `background` or `keep.tokens` that\n"
-            "     differs, keep the whole project block and report that its policy\n"
-            "     takes precedence. Preserve all other keys. If a separate project\n"
-            "     config already sets a compaction policy, do not add a competing\n"
-            "     block over it. Keep unrelated plugins and user hooks; report any\n"
-            "     other compaction hook or higher-priority setting that could conflict.\n")
-
-    return render.fill("skills/bodies/update.md",
-                       arg=arg,
-                       backup_paths=backup_paths,
-                       framework_json=FRAMEWORK_JSON,
-                       handoff=handoff,
-                       harness=harness,
-                       merge_cases=merge_cases,
-                       migrate=migrate,
-                       owned=owned,
-                       reference_skill=reference_skill,
-                       updater_file=AGENT_FILES[harness]["updater"],
-                       verify_extra=verify_extra,
-                       verify_tools=(f"`{TOOLS_DIR}/probe.py` and "
-                                     f"`{TOOLS_DIR}/tasks.py`"))
-
-def command_specs(harness: str, arg_focus: str, arg_ticket: str) -> list:
-    """(name, description, body) for each command, in roster order.
-
-    Each name resolves either to a template under templates/skills/ or to a
-    composed body in COMPOSED_BODIES (those two vary on harness beyond simple
-    slot filling). The description is the template's `description:`
-    frontmatter line, kept next to the body it describes so the two cannot
-    drift.
-    """
-    hook_offer = render.load(f"skills/fragments/{harness}/hook-offer.md")
-    models_run = render.render(
-        render.load(f"skills/fragments/{harness}/models-run.md"),
-        tools_dir=TOOLS_DIR)
-    specs = []
-    for name in SKILLS:
-        if name in COMPOSED_BODIES:
-            desc = _SKILL_DESCRIPTIONS[name]
-            body = COMPOSED_BODIES[name](harness, arg_ticket)
-        else:
-            raw = render.load(f"skills/{name}.md")
-            desc, body = _split_frontmatter(raw)
-            body = render.render(body, tools_dir=TOOLS_DIR, task_dir=TASK_DIR,
-                                 arg_focus=arg_focus, arg_ticket=arg_ticket,
-                                 hook_offer=hook_offer, models_run=models_run)
-        specs.append((name, desc, body))
-    return specs
-
-COMPOSED_BODIES = {
-    "framework-update": lambda harness, arg: render_update_body(harness, arg),
-}
 
 def _split_frontmatter(raw: str):
-    """Return (description, body) from a skill template's `---` header."""
     if not raw.startswith("---\n"):
-        raise ValueError("skill template missing frontmatter")
+        raise ValueError("template missing frontmatter")
     end = raw.index("\n---\n", 3)
     header = raw[4:end]
     body = raw[end + 5:]
     for line in header.splitlines():
         if line.startswith("description:"):
             return line[len("description:"):].strip(), body
-    raise ValueError("skill template frontmatter has no description")
+    raise ValueError("template frontmatter has no description")
+
+
+def command_specs(harness: str, arg_focus: str = "$ARGUMENTS") -> list:
+    hook_offer = render.load(f"skills/fragments/{harness}/hook-offer.md")
+    specs = []
+    for name in SKILLS:
+        raw = render.load(f"skills/{name}.md")
+        desc, body = _split_frontmatter(raw)
+        body = render.render(
+            body,
+            tools_dir=TOOLS_DIR,
+            arg_focus=arg_focus,
+            hook_offer=hook_offer,
+        )
+        specs.append((name, desc, body))
+    return specs
+
 
 def render_skills(specs) -> dict:
-    """Agent Skills (SKILL.md, open standard): .claude/skills/<name>/SKILL.md.
-    Read by Claude Code and other SKILL.md-compatible harnesses. Every skill is
-    a user-sequenced pipeline step with side effects (KB writes, code changes,
-    `.ai` commits), so `disable-model-invocation: true` keeps the model from
-    auto-triggering them mid-conversation; only an explicit /name invokes them.
-    `specs` is a command_specs list."""
+    """Claude Code Agent Skills: `.claude/skills/<name>/SKILL.md`."""
     out = {}
     for name, desc, body in specs:
         hint = ARG_HINTS.get(name)
-        hint_line = f"argument-hint: \"{hint}\"\n" if hint else ""
-        allowed = SKILL_ALLOWED_TOOLS.get(name)
-        allowed_line = (f"allowed-tools: Bash(python3 {TOOLS_DIR}/{allowed} *)\n"
-                        if allowed else "")
+        hint_line = f'argument-hint: "{hint}"\n' if hint else ""
         out[f"{name}/SKILL.md"] = (
             "---\n"
             f"name: {name}\n"
             f'description: "{desc}"\n'
             f"{hint_line}"
-            f"{allowed_line}"
             "disable-model-invocation: true\n"
             f"effort: {SKILL_EFFORT[name]}\n"
             "---\n"
@@ -277,231 +84,248 @@ def render_skills(specs) -> dict:
         )
     return out
 
-def render_prompt_files(specs) -> dict:
-    """Copilot prompt files: .github/prompts/<name>.prompt.md, VS Code only.
-    `specs` is a command_specs list."""
+
+def render_agy_skills(specs) -> dict:
+    """Antigravity Agent Skills: `.agents/skills/<name>/SKILL.md`."""
     out = {}
     for name, desc, body in specs:
-        out[f"{name}.prompt.md"] = (
+        out[f"{name}/SKILL.md"] = (
             "---\n"
+            f"name: {name}\n"
             f'description: "{desc}"\n'
-            "mode: agent\n"
             "---\n"
             f"{body}"
         )
     return out
 
+
 def render_opencode_commands(specs) -> dict:
-    """OpenCode commands: .opencode/commands/<name>.md. The filename is the
-    command, `$ARGUMENTS` the argument string. Only a user can run a command,
-    so nothing like `disable-model-invocation` is needed. `specs` is a
-    command_specs list."""
-    out = {}
-    for name, desc, body in specs:
-        out[f"{name}.md"] = f'---\ndescription: "{desc}"\n---\n{body}'
-    return out
+    """OpenCode commands: `.opencode/commands/<name>.md`."""
+    return {
+        f"{name}.md": f'---\ndescription: "{desc}"\n---\n{body}'
+        for name, desc, body in specs
+    }
+
+
+REVIEWER_DESC = (
+    "Adversarial fresh-context read-only review of a diff against the stated "
+    "goal, constraints, covering tests, and .towel/notes.md gotchas."
+)
+WORKER_DESC = (
+    "Focused worker subagent for context-heavy investigations, log triage, "
+    "and bounded multi-step changes from a self-contained brief."
+)
+
 
 def render_reviewer_agent() -> str:
-    """The fresh-context adversarial reviewer used by /task do's review
-    gate. A task's result is a diff, an Outcome, or both, so the reviewer
-    checks whichever the task produced."""
     return render.fill(
         "agents/reviewer.md",
-        desc=("Adversarial fresh-context review of a task's result (diff, "
-              "Outcome, or both) against its Done-when criteria, or of a "
-              "worker's direct-brief diff against that brief. Use for the "
-              "review gate in /task do and the worker's direct review."),
-        max_turns=ROLE_TURNS["reviewer"], project_dir="$CLAUDE_PROJECT_DIR")
+        desc=REVIEWER_DESC,
+        max_turns=ROLE_TURNS["reviewer"],
+        project_dir="$CLAUDE_PROJECT_DIR",
+    )
+
+
+def render_worker_agent() -> str:
+    return render.fill(
+        "agents/worker.md",
+        desc=WORKER_DESC,
+        max_turns=ROLE_TURNS["worker"],
+        project_dir="$CLAUDE_PROJECT_DIR",
+    )
+
+
+def render_agy_reviewer() -> str:
+    _desc, body = _split_frontmatter(render_reviewer_agent())
+    return (
+        "---\n"
+        "name: reviewer\n"
+        f'description: "{REVIEWER_DESC}"\n'
+        f"model: {DEFAULT_MODELS['agy']['reviewer']}\n"
+        "subagent: true\n"
+        "mainAgent: false\n"
+        "tools:\n"
+        "  - read_file\n"
+        "  - run_command\n"
+        "  - send_message\n"
+        "hooks:\n"
+        '  - "../hooks/reviewer-hooks.json"\n'
+        "---\n"
+        f"{body}"
+    )
+
+
+def render_agy_worker() -> str:
+    _desc, body = _split_frontmatter(render_worker_agent())
+    return (
+        "---\n"
+        "name: worker\n"
+        f'description: "{WORKER_DESC}"\n'
+        f"model: {DEFAULT_MODELS['agy']['worker']}\n"
+        "subagent: true\n"
+        "mainAgent: false\n"
+        "tools:\n"
+        "  - read_file\n"
+        "  - edit_file\n"
+        "  - write_file\n"
+        "  - run_command\n"
+        "  - invoke_subagent\n"
+        "  - send_message\n"
+        "hooks:\n"
+        '  - "../hooks/worker-hooks.json"\n'
+        "---\n"
+        f"{body}"
+    )
+
 
 def render_opencode_reviewer() -> str:
-    """The same reviewer as an OpenCode V2 agent: a sub-agent by frontmatter,
-    with a default-deny allowlist (`*` deny, then read/glob/grep and
-    REVIEWER_SHELL) so skills, Code Mode, web tools and MCP servers are
-    omitted from its prompt (CONCEPT.md section 103)."""
-    desc, body = _split_frontmatter(render_reviewer_agent())
-    return ("---\n"
-            f'description: "{desc}"\n'
-            "mode: subagent\n"
-            f"steps: {ROLE_TURNS['reviewer']}\n"
-            "permissions:\n"
-            '  - { action: "*", resource: "*", effect: deny }\n'
-            '  - { action: read, resource: "*", effect: allow }\n'
-            '  - { action: read, resource: "*.env", effect: ask }\n'
-            '  - { action: read, resource: "*.env.*", effect: ask }\n'
-            '  - { action: read, resource: "*.env.example", effect: allow }\n'
-            '  - { action: glob, resource: "*", effect: allow }\n'
-            '  - { action: grep, resource: "*", effect: allow }\n'
-            '  - { action: external_directory, resource: "*", effect: allow }\n'
-            + "".join(f'  - {{ action: shell, resource: "{cmd} *", '
-                      'effect: allow }\n' for cmd in REVIEWER_SHELL) +
-            "---\n"
-            f"{body}")
+    _desc, body = _split_frontmatter(render_reviewer_agent())
+    return (
+        "---\n"
+        f'description: "{REVIEWER_DESC}"\n'
+        "mode: subagent\n"
+        f"steps: {ROLE_TURNS['reviewer']}\n"
+        "permissions:\n"
+        '  - { action: "*", resource: "*", effect: deny }\n'
+        '  - { action: read, resource: "*", effect: allow }\n'
+        '  - { action: read, resource: "*.env", effect: ask }\n'
+        '  - { action: read, resource: "*.env.*", effect: ask }\n'
+        '  - { action: read, resource: "*.env.example", effect: allow }\n'
+        '  - { action: glob, resource: "*", effect: allow }\n'
+        '  - { action: grep, resource: "*", effect: allow }\n'
+        '  - { action: external_directory, resource: "*", effect: allow }\n'
+        + "".join(
+            f'  - {{ action: shell, resource: "{cmd}", effect: allow }}\n'
+            f'  - {{ action: shell, resource: "{cmd} *", effect: allow }}\n'
+            for cmd in REVIEWER_SHELL
+        )
+        + "---\n"
+        f"{body}"
+    )
 
-def render_worker_agent(harness: str = "claude") -> str:
-    """The worker sub-agent of /task do (CONCEPT.md section 56). It carries no
-    `model:` line: a user may add one, and without one the
-    harness default applies.
-
-    On Claude Code and OpenCode the body is the worker's contract itself,
-    rendered from the same template as `.ai/agent/task/work.md` (section 85),
-    so the worker starts with its instructions and spends no turn reading
-    them. Copilot keeps a pointer to the file: the contract-as-body change
-    was not made there. The file `work.md` stays on every harness: Copilot's
-    worker, a continued worker (which re-reads it, its text being only as
-    old as its start) and the Copilot spawn prompt read it."""
-    desc = ("Works /task do tasks and delegated direct briefs (investigations, "
-            "log triage, single-shot changes/PRs) on the project's worker model.")
-    if harness == "copilot":
-        body = render.fill("agents/worker-pointer.md", task_dir=TASK_DIR)
-    else:
-        body = (render.load("agents/worker-preamble.md")
-                + render_task_part("work", harness))
-    # The body is passed as a value, so `$` inside it is never substituted.
-    return render.fill("agents/worker.md", desc=desc,
-                       max_turns=ROLE_TURNS["worker"],
-                       project_dir="$CLAUDE_PROJECT_DIR",
-                       body=body.rstrip("\n"))
 
 def render_opencode_worker() -> str:
-    """The worker as an OpenCode V2 sub-agent: it edits, runs the tests,
-    spawns only `reviewer` for the review gate (CONCEPT.md section 101), and
-    commits."""
-    desc, body = _split_frontmatter(render_worker_agent("opencode"))
-    return (f'---\ndescription: "{desc}"\nmode: subagent\n'
-            f"steps: {ROLE_TURNS['worker']}\n"
-            "permissions:\n"
-            '  - { action: subagent, resource: "*", effect: deny }\n'
-            '  - { action: subagent, resource: "reviewer", effect: allow }\n'
-            f"---\n{body}")
+    _desc, body = _split_frontmatter(render_worker_agent())
+    return (
+        "---\n"
+        f'description: "{WORKER_DESC}"\n'
+        "mode: subagent\n"
+        f"steps: {ROLE_TURNS['worker']}\n"
+        "permissions:\n"
+        '  - { action: subagent, resource: "*", effect: deny }\n'
+        '  - { action: subagent, resource: "reviewer", effect: allow }\n'
+        "---\n"
+        f"{body}"
+    )
 
-def render_updater_agent(harness: str) -> str:
-    """The updater sub-agent /framework-update hands the update to (CONCEPT.md
-    section 64). Like the other roles it carries no `model:` line until
-    `init-agent --models` writes one. Its body points at the harness's own
-    copy of the update command, which is the contract."""
-    return render.fill(
-        "agents/updater.md",
-        desc=("Runs this project's framework update for /framework-update, "
-              "which hands it over and checks the result. Spawned by "
-              "/framework-update and by init-agent's model check only."),
-        max_turns=ROLE_TURNS["updater"], update_file=UPDATE_FILES[harness])
 
-def render_opencode_updater() -> str:
-    """The updater as an OpenCode V2 sub-agent: it edits and commits `.ai`,
-    and spawns no sub-agents."""
-    desc, body = _split_frontmatter(render_updater_agent("opencode"))
-    return (f'---\ndescription: "{desc}"\nmode: subagent\n'
-            f"steps: {ROLE_TURNS['updater']}\n"
-            "permissions:\n"
-            '  - { action: subagent, resource: "*", effect: deny }\n'
-            f"---\n{body}")
+def render_tool_probe() -> str:
+    return render.load("tools/probe.py")
 
-def render_copilot_agent(which: str) -> str:
-    """worker, reviewer or updater as a Copilot custom agent (.github/agents/
-    <name>.agent.md). `description` is the one required key; the reviewer
-    gets the read-only tool aliases plus the shell, its tools on claude."""
-    source = {"worker": lambda: render_worker_agent("copilot"),
-              "reviewer": render_reviewer_agent,
-              "updater": lambda: render_updater_agent("copilot")}[which]()
-    desc, body = _split_frontmatter(source)
-    tools = ('tools: ["read", "search", "execute"]\n'
-             if which == "reviewer" else "")
-    return (f'---\nname: {which}\ndescription: "{desc}"\n{tools}---\n'
-            f"{body}")
 
-def render_opencode_plugin() -> str:
-    return render.load("hooks/opencode_plugin.js")
+def render_tool_notes_check() -> str:
+    return render.load("tools/notes_check.py")
 
-def render_opencode_compaction_tui() -> str:
-    return render.load("hooks/opencode_compaction_tui.js")
-
-def render_hook_ai_repo_clean() -> str:
-    return render.load("hooks/ai_repo_clean.py")
-
-def render_hook_notes_session() -> str:
-    return render.load("hooks/notes_session.py")
-
-def render_hook_context_watch() -> str:
-    return render.load("hooks/context_watch.py")
-
-def render_hook_reviewer_guard() -> str:
-    return render.load("hooks/reviewer_guard.py")
 
 def render_hook_git_guard() -> str:
     return render.load("hooks/git_guard.py")
 
-def render_copilot_hooks_json() -> str:
-    """Copilot hooks (.github/hooks/llm-agent.json): the same two scripts as
-    the claude scaffold, in the Copilot CLI schema that VS Code and the cloud
-    agent read as well. Commands are repository-relative; the scripts chdir
-    to the payload's cwd themselves. No matcher: tool names differ per
-    surface (bash, runTerminalCommand) and the guard filters on a `command`
-    argument instead."""
+
+def render_hook_towel_repo_clean() -> str:
+    return render.load("hooks/towel_repo_clean.py")
+
+
+def render_hook_notes_session() -> str:
+    return render.load("hooks/notes_session.py")
+
+
+def render_hook_reviewer_guard() -> str:
+    return render.load("hooks/reviewer_guard.py")
+
+
+def render_opencode_plugin() -> str:
+    return render.load("hooks/opencode_plugin.js")
+
+
+def render_agy_hooks_json() -> str:
+    """Workspace hooks (`.agents/hooks.json`); commands run with cwd=.agents/."""
     hooks = {
-        "version": 1,
-        "hooks": {
-            "preToolUse": [
+        "towel": {
+            "SessionStart": [
                 {
                     "type": "command",
-                    "bash": f"python3 {COPILOT_HOOKS_DIR}/git_guard.py",
-                    "timeoutSec": 15,
+                    "command": "python3 ./hooks/notes_session.py",
+                    "timeout": 15,
                 }
             ],
-            "agentStop": [
+            "PreToolUse": [
+                {
+                    "matcher": "run_command",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "python3 ./hooks/git_guard.py",
+                            "timeout": 15,
+                        }
+                    ],
+                }
+            ],
+            "Stop": [
                 {
                     "type": "command",
-                    "bash": f"python3 {COPILOT_HOOKS_DIR}/ai_repo_clean.py",
-                    "timeoutSec": 15,
+                    "command": "python3 ./hooks/towel_repo_clean.py",
+                    "timeout": 15,
                 }
             ],
-        },
+        }
     }
     return json.dumps(hooks, indent=2) + "\n"
 
-def render_tool_probe() -> str:
-    """Command and documentation detection, written into the scaffold and run
-    at the start of /explore. Static: the template is a real .py file under
-    templates/tools/."""
-    return render.load("tools/probe.py")
 
-def render_task_part(part: str, harness: str = "claude") -> str:
-    """`/task`'s Create, Do, Supervise, Work or Steps body (`create`, `do`,
-    `supervise`, `work`, `steps`), written to TASK_DIR. Create and Do are read by the dispatching
-    skill only when `tasks.py resolve` sends it there; Work is read by the
-    worker Do hands its steps to (CONCEPT.md sections 50 and 52); Steps is
-    the working steps both the worker and a session working inline read
-    (section 77); Supervise is read by a Do session only when it hands the
-    task to a worker (section 92).
+def render_agy_reviewer_hooks_json() -> str:
+    """Per-agent hook file at `.agents/hooks/reviewer-hooks.json`."""
+    hooks = {
+        "towel-reviewer": {
+            "PreToolUse": [
+                {
+                    "matcher": "run_command",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "python3 ./reviewer_guard.py",
+                            "timeout": 15,
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+    return json.dumps(hooks, indent=2) + "\n"
 
-    The worker is the harness's sub-agent on every harness (section 106)."""
-    rel = {"create": "task/create.md", "do": "task/do.md",
-           "supervise": "task/supervise.md",
-           "work": "task/work.md", "steps": "task/steps.md"}[part]
-    placement = ("Spawn it as your harness's sub-agent with that prompt,\n"
-                 "passing no model; you stay the supervisor in this session.\n")
-    worker_prompt = render.render(
-        render.load(f"task/fragments/{harness}/worker-prompt.md"),
-        task_dir=TASK_DIR)
-    return render.fill(rel, tools_dir=TOOLS_DIR, task_dir=TASK_DIR,
-                       ask_tool=ASK_TOOL[harness],
-                       worker_prompt=worker_prompt,
-                       worker_placement=placement)
 
-def render_tool_tasks() -> str:
-    """The task table and create-or-do resolver behind /task. Static, like
-    the probe: parsing frontmatter is deterministic work, so a script does
-    it."""
-    return render.load("tools/tasks.py")
+def render_agy_worker_hooks_json() -> str:
+    """Per-agent hook file at `.agents/hooks/worker-hooks.json`."""
+    hooks = {
+        "towel-worker": {
+            "PreToolUse": [
+                {
+                    "matcher": "invoke_subagent",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "python3 ./reviewer_guard.py",
+                            "timeout": 15,
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+    return json.dumps(hooks, indent=2) + "\n"
+
 
 def render_settings_json() -> str:
-    """Project settings (.claude/settings.json): a read-only permission allow
-    list so exploration runs without a prompt per command, plus the Stop hook
-    that enforces the .ai commit rule and the PreToolUse hook that enforces
-    the two git guardrails deterministically. Compound commands
-    (a && b) prompt unless every part of the chain matches a rule, so common
-    chain members (cd, echo, pwd, read-only git) are included as well. It also
-    turns Claude Code's auto memory off for the project (section 80) and loads
-    the notes hub at session start (section 83)."""
+    """Claude Code `.claude/settings.json`."""
     allow = render.sectioned_list("config/permissions.txt",
                                   sections=("shared",), tools_dir=TOOLS_DIR)
     hooks = {
@@ -523,28 +347,11 @@ def render_settings_json() -> str:
                     {
                         "type": "command",
                         "command": 'python3 "$CLAUDE_PROJECT_DIR/'
-                                   '.claude/hooks/ai_repo_clean.py"',
+                                   '.claude/hooks/towel_repo_clean.py"',
                     }
                 ],
             }
         ],
-        # The context watch (section 108): before a prompt, a reminder when
-        # the session has grown past the script's threshold. No extra turn.
-        "UserPromptSubmit": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": 'python3 "$CLAUDE_PROJECT_DIR/'
-                                   '.claude/hooks/context_watch.py"',
-                        "timeout": 15,
-                    }
-                ],
-            }
-        ],
-        # The notes hub in context without a tool call (section 83). `fork`
-        # is left out: a forked session already holds it. The timeout is
-        # short because the default is 600 seconds and this blocks the start.
         "SessionStart": [
             {
                 "matcher": "startup|resume|clear|compact",
@@ -559,20 +366,15 @@ def render_settings_json() -> str:
             }
         ],
     }
-    # One memory (CONCEPT.md section 80): Claude Code's auto memory is a
-    # second store beside .ai/notes.md. A user's own value survives a re-init
-    # (scaffold.write_settings) and an update (the merge case in the update
-    # body).
-    settings = {"autoMemoryEnabled": False,
-                "permissions": {"allow": allow}, "hooks": hooks}
-    return json.dumps(settings, indent=2) + "\n"
+    return json.dumps({
+        "autoMemoryEnabled": False,
+        "permissions": {"allow": allow},
+        "hooks": hooks,
+    }, indent=2) + "\n"
+
 
 def render_opencode_config() -> str:
-    """Project config (.opencode/opencode.json): the permission list of the
-    claude settings in OpenCode V2's form. OpenCode allows by default, so
-    these rules matter when a user's global config asks about shell commands;
-    they keep exploration free of prompts there. The plugin in
-    .opencode/plugins/ is discovered by its location and needs no entry."""
+    """OpenCode V2 `.opencode/opencode.json` (no compaction override)."""
     rules = []
     for entry in render.sectioned_list("config/permissions.txt",
                                        sections=("shared",),
@@ -580,11 +382,8 @@ def render_opencode_config() -> str:
         command = entry[len("Bash("):-len(":*)")]
         rules.append({"action": "shell", "resource": f"{command} *",
                       "effect": "allow"})
-    # The notes hub in every session's instructions (CONCEPT.md section 86),
-    # and depth 2 so `worker` can spawn `reviewer` (section 101).
-    return json.dumps({"permissions": rules,
-                       "instructions": [NOTES_INSTRUCTION],
-                       "compaction": dict(OPENCODE_COMPACTION),
-                       "experimental": {
-                           "subagent_depth": OPENCODE_SUBAGENT_DEPTH}},
-                      indent=2) + "\n"
+    return json.dumps({
+        "permissions": rules,
+        "instructions": [NOTES_INSTRUCTION],
+        "experimental": {"subagent_depth": OPENCODE_SUBAGENT_DEPTH},
+    }, indent=2) + "\n"

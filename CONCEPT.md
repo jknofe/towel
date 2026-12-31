@@ -1,6 +1,22 @@
 # Project-Aware LLM Agent Framework: Concept
 
-**State: 2026-12-08, v15.7.** The framework rests on four premises, stated in
+**State: 2026-12-31, v20.0 (`towel`).** Renamed from `llm-agent-framework`
+to **`towel`** (`.ai/` -> `.towel/`, `init-agent` -> `towel`). v20.0 keeps
+what real usage across 10 repositories proved valuable (durable cross-session
+notes in `.towel/notes.md`, fresh-context read-only `reviewer` + `/review`,
+context-isolating `worker`, and deterministic git/notes hooks) on the three
+harnesses with full native hook and subagent parity (**Antigravity `agy`**,
+**OpenCode**, **Claude Code**). Dropped: GitHub Copilot, the `/task` state
+machine and `tasks.py`, `/framework-update` and `updater`, `/framework-models`
+and headless model probes (replaced by probe-free `towel --models` with free
+multi-provider selection), `context_watch.py`, and the OpenCode compaction
+plugin. Upgrades and `.ai/` -> `.towel/` migrations are deterministic via
+`towel -y`.
+
+The sections below preserve the v15.7 concept and measurement history that
+grounded these cuts.
+
+**State (previous): 2026-12-08, v15.7.** The framework rests on four premises, stated in
 Part I. Two are claims about what it does for a project; two are properties of
 the artifact. Everything the generator emits serves one of them or is a
 candidate for removal.

@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
-"""Pre-tool hook of the `reviewer` and `worker` sub-agents (Claude Code).
+"""Pre-tool hook of the `reviewer` and `worker` subagents.
 
-Declared in `.claude/agents/reviewer.md` on `Bash`, where it enforces the
-read-only shell list, and in `.claude/agents/worker.md` on `Agent`, where it
-allows spawning `reviewer` (with no model override) for the review gate and
-blocks handing work to any other sub-agent (CONCEPT.md sections 79 and 101).
+Enforces two role boundaries deterministically:
+- `reviewer`: read-only shell allowlist (`git diff|show|log|status`,
+  `grep`, `rg`, `cat`, `ls`, `head`, `tail`, `wc`, `gh pr view|diff|checks`,
+  `gh run view`), rejecting redirects, substitutions, `--output`, and `--pre`.
+- `worker`: may spawn only `reviewer` (with no model override), never any
+  other subagent.
 
-Allowed for `reviewer` `Bash`: `git diff|show|log|status` (optionally
-`git -C <dir> ...`), `grep`, `rg`, `cat`, `ls`, `head`, `tail`, `wc`,
-`gh pr view|diff|checks`, `gh run view`, behind
-a leading `rtk` or `rtk proxy` as git_guard.py accepts them. A compound
-command (`&&`, `||`, `;`, `|`) passes only when every part is allowed.
-Blocked whatever the command: a redirect to a file, a command or process
-substitution, `--output` and `--pre`, which make `git` and `rg` write or run.
-
-Fails open like git_guard.py: input that is not a JSON tool call with the
-expected fields, or a line the shell lexer cannot parse, passes.
+Dual-protocol:
+- Antigravity (AGY): detects `hookEventName` or `toolCall`. Handles
+  `toolCall.name == "invoke_subagent"` (checks `args.TypeName` and `args.Model`)
+  and `toolCall.name == "run_command"` (checks `args.CommandLine`). Deny prints
+  `{"decision": "deny", "reason": ...}` and exits 0 (non-zero exits fail open
+  in AGY workspace hooks). Allow prints `{}` and exits 0.
+- Claude Code: handles `tool_name == "Agent"` and `Bash` (`tool_input.command`).
+  Deny prints JSON + stderr and exits 2.
 """
 import json
 import shlex
 import sys
 
-# The same list as `const.REVIEWER_SHELL`, which the OpenCode reviewer's
-# permission rules are written from; tests/test_reviewer_guard.py keeps the
-# two equal.
+# Synced with const.REVIEWER_SHELL (tests/test_reviewer_guard.py checks equality).
 ALLOWED = ["git diff", "git show", "git log", "git status", "grep", "rg",
-           "cat", "ls", "head", "tail", "wc", "gh pr view", "gh pr diff", "gh pr checks",
-           "gh run view"]
+           "cat", "ls", "head", "tail", "wc", "gh pr view", "gh pr diff",
+           "gh pr checks", "gh run view"]
 
 SEPARATORS = ("&&", "||", ";", "|")
 WRITERS = ("--output", "--pre")
+PUNCT = set("();<>|&")
+IS_AGY = False
 
 
 def tokens(command):
@@ -51,8 +51,7 @@ def segments(toks):
 
 
 def unwrap(seg):
-    """`rtk <cmd>`, `rtk proxy <cmd>`, `rtk run "<line>"` (whose string is a
-    shell line of its own) and `rtk read <file>`, RTK's `cat`."""
+    """Unwrap `rtk` proxy invocations so the real command is checked."""
     if not seg or seg[0] != "rtk":
         return [seg]
     rest = [w for w in seg[1:] if w not in ("--ultra-compact", "--skip-env")]
@@ -81,14 +80,8 @@ def allowed(seg):
     return False
 
 
-PUNCT = set("();<>|&")
-
-
 def clean(toks):
-    """The tokens without the two redirects the reviewer may keep, stderr
-    folded into stdout (`2>&1`) or thrown away (`2>/dev/null`), or the
-    reason this line is not read-only: any other redirect, a subshell or a
-    background `&`, an operator the splitter does not know (`|&`)."""
+    """Strip harmless stderr redirects (`2>&1`, `2>/dev/null`); reject others."""
     out, i = [], 0
     while i < len(toks):
         t = toks[i]
@@ -106,7 +99,7 @@ def clean(toks):
 
 
 def check(command):
-    """The first reason this command is not read-only, or None."""
+    """Return first reason command is not read-only, or None."""
     if "`" in command or "$(" in command or "<(" in command:
         return "a command or process substitution"
     toks, reason = clean(tokens(command.replace("\n", " ; ")))
@@ -119,7 +112,16 @@ def check(command):
     return None
 
 
+def allow():
+    if IS_AGY:
+        print("{}")
+    sys.exit(0)
+
+
 def deny(msg):
+    if IS_AGY:
+        print(json.dumps({"decision": "deny", "reason": msg}))
+        sys.exit(0)
     print(json.dumps({
         "permissionDecision": "deny",
         "permissionDecisionReason": msg,
@@ -148,25 +150,47 @@ except Exception:
 if not isinstance(data, dict):
     sys.exit(0)
 
-tool_input = data.get("tool_input") or data.get("toolArgs") or {}
-if data.get("tool_name") == "Agent":
-    if not isinstance(tool_input, dict):
-        sys.exit(0)
-    sub = tool_input.get("subagent_type")
-    if sub != "reviewer":
-        deny(f"Blocked: the worker may spawn only `reviewer` (got {sub!r}), "
-             "for the review gate; never hand steps to another agent.")
-    if tool_input.get("model"):
-        deny("Blocked: pass no model when spawning `reviewer`; its agent "
-             "file names its model.")
-    sys.exit(0)
-command = tool_input.get("command") if isinstance(tool_input, dict) else None
+IS_AGY = "hookEventName" in data or "toolCall" in data
+
+if IS_AGY:
+    tool_call = data.get("toolCall") or {}
+    if not isinstance(tool_call, dict):
+        allow()
+    tname = tool_call.get("name")
+    targs = tool_call.get("args")
+    if not isinstance(targs, dict):
+        allow()
+    if tname == "invoke_subagent":
+        sub = targs.get("TypeName")
+        if sub != "reviewer":
+            deny(f"Blocked: the worker may spawn only `reviewer` (got {sub!r}), "
+                 "for the review gate; never hand steps to another agent.")
+        if targs.get("Model"):
+            deny("Blocked: pass no model when spawning `reviewer`; its agent "
+                 "file names its model.")
+        allow()
+    command = targs.get("CommandLine") if tname == "run_command" else None
+else:
+    tool_input = data.get("tool_input") or data.get("toolArgs") or {}
+    if data.get("tool_name") == "Agent":
+        if not isinstance(tool_input, dict):
+            allow()
+        sub = tool_input.get("subagent_type")
+        if sub != "reviewer":
+            deny(f"Blocked: the worker may spawn only `reviewer` (got {sub!r}), "
+                 "for the review gate; never hand steps to another agent.")
+        if tool_input.get("model"):
+            deny("Blocked: pass no model when spawning `reviewer`; its agent "
+                 "file names its model.")
+        allow()
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+
 if not isinstance(command, str):
-    sys.exit(0)
+    allow()
 try:
     reason = check(command)
 except ValueError:
-    sys.exit(0)
+    allow()
 if reason:
     block(reason)
-sys.exit(0)
+allow()

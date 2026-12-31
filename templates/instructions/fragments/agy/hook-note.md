@@ -1,0 +1,1 @@
+ Hooks in `.agents/hooks.json` inject `.towel/notes.md` at session start, block ending a turn while `.towel` is dirty, and block rules 4 and 5 at the shell, only when this repo is the active workspace; otherwise follow them by hand and never assume a hook ran.

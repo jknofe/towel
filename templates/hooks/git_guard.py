@@ -9,14 +9,14 @@ Blocked, with the reason fed back to the agent:
 - a commit whose message carries a co-author line (`Co-Authored-By:`, or a
   `--trailer` adding one)
 
-One script for every harness. They share the Claude Code wire shape, so
-only names differ: the tool is `Bash` (Claude Code), `bash` (Copilot CLI),
-`runTerminalCommand` (VS Code) or `shell` (OpenCode, whose plugin passes the
-same payload), and its arguments arrive as `tool_input` or `toolArgs`. Any tool call carrying a string
-`command` is inspected. A block is exit 2 with the reason on stderr, which
-every harness honours, plus the same decision as stdout JSON in the shapes
-Copilot CLI and VS Code read. Everything else passes; the hook never blocks
-a command it cannot parse as one of the cases above.
+Dual-protocol for all three towel harnesses:
+- Antigravity (AGY): camelCase protojson (`toolCall.args.CommandLine`, `cwd`,
+  `workspacePaths`). Deny prints `{"decision": "deny", "reason": ...}` and
+  exits 0 (non-zero exits fail open in AGY workspace hooks). Allow prints `{}`
+  and exits 0.
+- Claude Code / OpenCode: snake_case payload (`tool_input.command`, `cwd`).
+  Deny prints `permissionDecision` / `hookSpecificOutput` JSON, prints the
+  reason to stderr, and exits 2.
 """
 import json
 import os
@@ -26,6 +26,7 @@ import subprocess
 import sys
 
 CO_AUTHOR = re.compile(r"co-authored-by", re.IGNORECASE)
+IS_AGY = False
 
 
 def run(*args):
@@ -34,8 +35,7 @@ def run(*args):
 
 
 def default_branches():
-    """The default branch under every name it answers to. Remote HEAD
-    first; without a remote, main/master when they exist locally."""
+    """The default branch under every name it answers to."""
     names = set()
     ref = run("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     if ref:
@@ -52,8 +52,7 @@ def current_branch():
 
 
 def segments(command):
-    """Split a shell line into simple commands on && || ; | so each git
-    call is judged on its own arguments."""
+    """Split a shell line into simple commands on && || ; |."""
     try:
         words = shlex.split(command)
     except ValueError:
@@ -72,11 +71,7 @@ def segments(command):
 
 
 def unwrap(seg):
-    """Strip a command proxy so the wrapped call is judged on its own:
-    `rtk gh ...`, `rtk proxy git ...`, and `rtk run "<line>"` (or
-    `rtk run -c "<line>"`), whose string is a shell line of its own. RTK's
-    hook rewrites commands to this form and its docs teach agents to type
-    it, so an unwrapped `rtk gh pr merge` would pass unseen."""
+    """Strip an `rtk` command proxy so the wrapped call is judged."""
     if not seg or seg[0] != "rtk":
         return [seg]
     rest = [w for w in seg[1:] if w not in ("--ultra-compact", "--skip-env")]
@@ -88,7 +83,16 @@ def unwrap(seg):
     return [rest]
 
 
+def allow():
+    if IS_AGY:
+        print("{}")
+    sys.exit(0)
+
+
 def block(reason):
+    if IS_AGY:
+        print(json.dumps({"decision": "deny", "reason": reason}))
+        sys.exit(0)
     print(json.dumps({
         "permissionDecision": "deny",
         "permissionDecisionReason": reason,
@@ -107,14 +111,29 @@ try:
 except Exception:
     sys.exit(0)
 
-tool_input = data.get("tool_input") or data.get("toolArgs") or {}
-command = tool_input.get("command") if isinstance(tool_input, dict) else None
-if not isinstance(command, str):
-    sys.exit(0)
-if "git" not in command and "gh" not in command:
+if not isinstance(data, dict):
     sys.exit(0)
 
+IS_AGY = "hookEventName" in data or "toolCall" in data
+
+if IS_AGY:
+    tool_call = data.get("toolCall") or {}
+    args_dict = tool_call.get("args") if isinstance(tool_call, dict) else None
+    command = args_dict.get("CommandLine") if isinstance(args_dict, dict) else None
+else:
+    tool_input = data.get("tool_input") or data.get("toolArgs") or {}
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+
+if not isinstance(command, str):
+    allow()
+if "git" not in command and "gh" not in command:
+    allow()
+
 cwd = data.get("cwd")
+if not (cwd and os.path.isdir(cwd)) and IS_AGY:
+    ws = data.get("workspacePaths")
+    if isinstance(ws, list) and ws and isinstance(ws[0], str) and os.path.isdir(ws[0]):
+        cwd = ws[0]
 if cwd and os.path.isdir(cwd):
     os.chdir(cwd)
 
@@ -125,7 +144,6 @@ switching_to_default = False
 for seg in segments(command):
     if not seg:
         continue
-    # git may be preceded by env assignments or flags such as -C <dir>
     try:
         gi = seg.index("git")
     except ValueError:
@@ -165,7 +183,6 @@ for seg in segments(command):
     if sub == "commit":
         rest = seg[gi + 1:]
         tail = " ".join(rest)
-        # a message given as a file: read it, since the text is not inline
         for i, a in enumerate(rest):
             path = None
             if a in ("-F", "--file") and i + 1 < len(rest):
@@ -183,4 +200,4 @@ for seg in segments(command):
                   "Never add Co-Authored-By or any co-author trailer; commit "
                   "again without it.")
 
-sys.exit(0)
+allow()

@@ -1,23 +1,8 @@
 #!/usr/bin/env python3
-"""Regression tests for the git_guard PreToolUse hook.
+"""Dual-protocol tests for templates/hooks/git_guard.py (AGY + Claude/OpenCode).
 
 Run: python3 tests/test_git_guard.py
-
-Stdlib only. Runs templates/hooks/git_guard.py as the harness does, with a
-JSON tool call on stdin, inside a throwaway repository checked out on main.
-Exit 2 is a block, exit 0 a pass.
-
-What it pins down:
-
-  plain      the two guardrails on bare commands: merging into or pushing
-             to the default branch, `gh pr merge`, a co-author line.
-  proxied    the same commands behind a proxy (`rtk gh`, `rtk proxy`,
-             `rtk run "<line>"`). RTK's hook rewrites commands to this form
-             and its docs teach agents to type it; before 9.1 the hook let
-             `rtk gh pr merge` and `rtk run "git merge ..."` through.
-  harmless   read-only and feature-branch commands pass, proxied or not.
 """
-
 import json
 import subprocess
 import sys
@@ -62,19 +47,37 @@ PASSED = [
 ]
 
 failures = []
+checks = 0
 
 
-def fail(test, msg):
-    failures.append(f"{test}: {msg}")
+def check(cond, msg):
+    global checks
+    checks += 1
+    if not cond:
+        failures.append(msg)
 
 
-def guard(command, cwd, tool="Bash"):
-    payload = json.dumps({"tool_name": tool,
-                          "tool_input": {"command": command},
-                          "cwd": str(cwd)})
-    r = subprocess.run([sys.executable, str(HOOK)], input=payload,
-                       capture_output=True, text=True)
-    return r.returncode
+def run_legacy(command, cwd, tool="Bash"):
+    payload = json.dumps({
+        "tool_name": tool,
+        "tool_input": {"command": command},
+        "cwd": str(cwd),
+    })
+    return subprocess.run([sys.executable, str(HOOK)], input=payload,
+                          capture_output=True, text=True)
+
+
+def run_agy(command, cwd, use_workspace_paths=False):
+    payload = {
+        "hookEventName": "PreToolUse",
+        "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
+    }
+    if use_workspace_paths:
+        payload["workspacePaths"] = [str(cwd)]
+    else:
+        payload["cwd"] = str(cwd)
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                          capture_output=True, text=True)
 
 
 def main():
@@ -84,23 +87,42 @@ def main():
         subprocess.run(git[:3] + ["init", "-q", "-b", "main"], check=True)
         subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "i"],
                        check=True)
+
+        # Claude / OpenCode contract (exit 2 on block)
         for test, commands in BLOCKED.items():
             for c in commands:
-                if guard(c, repo) != 2:
-                    fail(test, f"not blocked: {c!r}")
+                r = run_legacy(c, repo)
+                check(r.returncode == 2, f"legacy {test} not blocked: {c!r}")
         for c in PASSED:
-            if guard(c, repo) != 0:
-                fail("harmless", f"blocked: {c!r}")
-        # OpenCode's tool name, through its plugin's payload.
-        if guard("git merge topic", repo, tool="shell") != 2:
-            fail("merge", "not blocked under the tool name shell")
-    n = sum(map(len, BLOCKED.values())) + len(PASSED)
+            r = run_legacy(c, repo)
+            check(r.returncode == 0, f"legacy harmless blocked: {c!r}")
+        check(run_legacy("git merge topic", repo, tool="shell").returncode == 2,
+              "opencode shell tool name blocked")
+
+        # AGY strict protojson contract (ALWAYS exit 0)
+        for test, commands in BLOCKED.items():
+            for c in commands:
+                r = run_agy(c, repo)
+                data = json.loads(r.stdout) if r.stdout.strip() else {}
+                check(r.returncode == 0 and data.get("decision") == "deny"
+                      and isinstance(data.get("reason"), str)
+                      and set(data.keys()) == {"decision", "reason"},
+                      f"agy {test} bad block for {c!r}: rc={r.returncode} out={r.stdout!r}")
+        for c in PASSED:
+            r = run_agy(c, repo)
+            data = json.loads(r.stdout) if r.stdout.strip() else None
+            check(r.returncode == 0 and data == {},
+                  f"agy harmless bad allow for {c!r}: rc={r.returncode} out={r.stdout!r}")
+        r = run_agy("git push origin main", repo, use_workspace_paths=True)
+        check(r.returncode == 0 and json.loads(r.stdout)["decision"] == "deny",
+              "agy falls back to workspacePaths")
+
     if failures:
         print(f"FAIL ({len(failures)})")
         for f in failures:
             print("  " + f)
         return 1
-    print(f"ok: git guard, {n} commands checked")
+    print(f"ok: git guard (dual-protocol), {checks} checks passed")
     return 0
 
 
