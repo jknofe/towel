@@ -1,51 +1,49 @@
 # towel
 
-> *"A towel is about the most massively useful thing an interstellar hitchhiker can have."*
-> — Douglas Adams, *The Hitchhiker's Guide to the Galaxy*
+A single-dev, local-only framework for coding agents in Antigravity (`agy`), OpenCode (`opencode`), and Claude Code (`claude`).
 
-`towel` (v20.0, formerly `llm-agent-framework`) is a tiny, zero-bloat companion for coding agents across **Antigravity (`agy`)**, **OpenCode (`opencode`)**, and **Claude Code (`claude`)**.
+> "A towel is about the most massively useful thing an interstellar hitchhiker can have." (Douglas Adams)
 
-Modern harnesses already ship planning modes, compaction, sandboxes, and orchestration models. **Towel** stays out of their way and packs only the four things you still want in every repo:
+Modern coding harnesses already ship planning modes, compaction, sandboxes, and orchestration models. `towel` (v20.0, formerly `llm-agent-framework`) adds the four pieces you still want in every repo: private cross-session memory, a fresh-context read-only diff reviewer, a worker subagent for noisy tasks, and deterministic git and memory hooks. It runs on Python 3.9+ stdlib with no third-party dependencies, no daemon, and no cloud account.
 
-1. **Cross-session project memory (`.towel/notes.md`)** in a private, gitignored nested git repo (`.towel/.git`), auto-loaded at session start and checked by `.towel/tools/notes_check.py`.
-2. **A fresh-context, read-only `reviewer` subagent** (plus `/towel-review`) that judges diffs against goals, covering tests, and `.towel/notes.md` gotchas, returning `BLOCKING:` / `NOTE:` items and `VERDICT: PASS|FIX`.
-3. **A lean `worker` subagent** for context-heavy work (CI logs, wide searches, investigations) and bounded multi-step briefs, keeping your main session small.
-4. **Deterministic safety hooks** blocking pushes/merges to the default branch, `Co-Authored-By` trailers, and turn ends with uncommitted `.towel/` edits.
+```text
+your-repo/
+  AGENTS.md                 # <500 words: project commands and unwritten rules
+  .towel/                   # gitignored in host repo, tracked in .towel/.git
+    notes.md                # cross-session memory (100-line / 8 KB cap)
+    notes/                  # topic leaves loaded on demand
+    tasks/                  # lightweight TODOs (worked inline via `do <id>`)
+    tools/                  # probe.py, notes_check.py, tasks_list.py
+    towel.json              # harness, version, and AGY model stamp
+  .agents/ | .opencode/ | .claude/
+                            # 4 slash commands, worker + reviewer, safety hooks
 
-### Why `towel`?
+Daily loop:
+  towel -> /towel-explore -> build (with worker) -> /towel-review -> commit
+```
 
-Just like a hitchhiker's towel, it is small, light, has almost no moving parts, and works everywhere you land—without turning your project into a heavy workflow engine. Everything lives in one tiny `.towel/` folder alongside a short requirements-only `AGENTS.md`.
+## Built for one developer, locally
 
-## Harness support
+`towel` is designed for a single developer working on a local machine. When you scaffold a project, `towel` adds `.towel/` to the host `.gitignore` and initializes a separate git repository at `.towel/.git`. Your project gotchas, architectural notes, and scratch TODOs stay versioned on your machine without showing up in team pull requests or requiring a hosted memory service.
 
-| Component | `agy` | `opencode` | `claude` |
-|---|---|---|---|
-| Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
-| Commands | `.agents/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` | `.opencode/commands/{towel,towel-explore,towel-review,towel-task}.md` | `.claude/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` |
-| Auto-load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`, also after `compact`) |
-| Context compaction (~150k) | `PreInvocation` nudge (`agy_context_watch.py`) | 150k safe-idle auto-compact + handoff pointer (`towel.js`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` prompt |
-| Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
-| Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
-| Clean `.towel/` guard | `.agents/hooks.json` (`Stop`) | `.opencode/plugins/towel.js` (`experimental.idle`) | `.claude/settings.json` (`Stop`) |
-| `worker` subagent | `.agents/agents/worker.md` (`Gemini Helium (High)` via `agy_model_hook.py`) | `.opencode/agents/worker.md` (free/inherited) | `.claude/agents/worker.md` (free/inherited) |
-| `reviewer` subagent | `.agents/agents/reviewer.md` (`Gemini Neon (High)` via `agy_model_hook.py`) | `.opencode/agents/reviewer.md` (read-only permissions) | `.claude/agents/reviewer.md` (read-only hook) |
+Because everything is local, there is no shared sync protocol, no user permission model, and no server to operate. If you run a multi-developer engineering team that needs shared org-wide agent configuration, central policy enforcement, or hosted telemetry, `towel` is the wrong tool.
 
-GitHub Copilot was dropped in v20.0. On `agy`, select the built-in `Orchestrator` model for routine plan/execute splitting inside your main session; use `worker` for noisy context isolation and `/towel-review` for independent verification.
+## Quickstart
 
-## Install
+Clone the repo and run `install.sh`:
 
 ```bash
-git clone <repo-url> towel
+git clone https://github.com/jknofe/towel.git
 cd towel
 ./install.sh
 ```
 
-`install.sh` adds a `towel` shell function to your `.zshrc` or `.bashrc` (replacing any legacy `init-agent` block).
-
-## Usage
+`install.sh` adds a `towel` shell function to `~/.zshrc` or `~/.bashrc` (replacing any previous `init-agent` or `towel` block). It uses your local checkout in place (`TOWEL_HOME`), fast-forward pulls from `origin` when configured, and runs `python3 "$TOWEL_HOME/towel.py" "$@"`. Open a new shell or `source ~/.zshrc` (or `~/.bashrc`), then initialize a project:
 
 ```bash
-# Interactive setup in a project root
+cd your-project
+
+# Interactive setup
 towel
 
 # Non-interactive setup or upgrade
@@ -54,66 +52,113 @@ towel --harness opencode -y
 towel --harness claude -y
 ```
 
-### Commands inside your agent
+A successful run prints a one-line summary:
 
-All commands use the `towel-` prefix so they never clash with built-in slash commands (such as Claude Code's `/review` alias for `/code-review`):
+```text
+.towel: notes.md  |  AGENTS.md + .agents  |  project: your-project  |  harness: agy  |  v20.0
+```
 
-- **`/towel [models|upgrade|switch <harness>|notes]`** — lightweight CLI guide so the agent can check/change models, upgrade or migrate `.ai/` -> `.towel/`, switch harnesses, and run `notes_check.py`.
-- **`/towel-explore [focus]`** — runs `.towel/tools/probe.py`, asks what the code cannot tell it (exact check commands, required/forbidden tools, unwritten rules, domain terms), and writes the requirements block in `AGENTS.md` plus `.towel/notes.md`.
-- **`/towel-review [focus]`** — spawns the fresh-context, read-only `reviewer` subagent on the current diff with your stated goal and check outputs, then fixes any `BLOCKING:` items until `VERDICT: PASS`.
-- **`/towel-task [list|tree|add <id> <idea>|archive <id>]`** — lightweight cross-session TODO dropbox under `.towel/tasks/` (compatible with v15.7 `<id>/task.md` and flat `<id>.md`). There is no `/towel-task do`: run tasks inline with `do <id>` or unattended with `/goal do <id>`.
+Inside your coding agent, run `/towel-explore` once so it detects your build, test, and lint setup, asks for any unwritten rules, and fills the `GENERATED:project-context` block in `AGENTS.md`. From then on, work as usual, run `/towel-review` before committing non-trivial diffs, and drop follow-ups with `/towel-task`.
 
-### Free model selection (`towel --models`)
+To uninstall the shell command, delete the `# >>> towel >>>` block from `~/.zshrc` or `~/.bashrc`.
 
-No mandatory model gate and no headless probes. OpenCode and Claude omit `model:` on `worker` and `reviewer` by default so switching models in your session works immediately. Mix any providers (Claude, OpenAI, Gemini, proxies, `#variant` suffixes) freely:
+## What you get
+
+### Private project memory
+
+`.towel/notes.md` is loaded automatically at session start and checked by `.towel/tools/notes_check.py`. It enforces a hard cap of 100 lines and 8,000 bytes, flags backticked repository paths that no longer exist, and checks links to topic leaves under `.towel/notes/`. On Claude Code, `notes_check.py --link` symlinks leaves with `paths:` frontmatter into `.claude/rules/towel-notes-*.md`.
+
+### Fresh-context read-only reviewer
+
+`/towel-review` spawns the `reviewer` subagent in a clean context window. `reviewer` is restricted to a read-only shell allowlist (`git diff`, `git show`, `git log`, `git status`, `grep`, `rg`, `cat`, `ls`, `head`, `tail`, `wc`, `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view`), checks the diff against your stated goal, covering tests, and `.towel/notes.md`, and returns `BLOCKING:` and `NOTE:` items with `VERDICT: PASS` or `VERDICT: FIX`.
+
+### Lean worker subagent
+
+The `worker` subagent handles context-heavy jobs such as CI log triage, wide searches, and bounded multi-step edits from a self-contained brief so the main session stays small. `reviewer_guard.py` prevents `worker` from spawning any subagent other than `reviewer` or downgrading the configured reviewer model.
+
+### Deterministic safety hooks
+
+Shell and turn-end hooks enforce rules in code instead of relying on prompt compliance. `git_guard.py` blocks merges on the default branch, pushes targeting the default branch, `gh pr merge`, and commits containing a `Co-Authored-By` trailer. `towel_repo_clean.py` blocks ending a turn while `.towel/` has uncommitted changes and heals a missing `.towel/.git`.
+
+## Commands and model configuration
+
+All slash commands use the `towel-` prefix so they do not collide with built-in harness commands such as Claude Code's `/review`.
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `/towel` | `[models\|upgrade\|switch <harness>\|notes]` | CLI guide for changing models, upgrading, switching harnesses, and running `notes_check.py`. |
+| `/towel-explore` | `[focus]` | Runs `probe.py`, asks for exact check commands, tool constraints, unwritten rules, and domain terms, then updates `AGENTS.md` and `.towel/notes.md`. |
+| `/towel-review` | `[focus]` | Spawns a fresh read-only `reviewer` subagent on the current diff and fixes `BLOCKING:` items until `VERDICT: PASS`. |
+| `/towel-task` | `[list\|tree\|add <id> <idea>\|archive <id>]` | Lists, graphs, creates, or archives TODOs under `.towel/tasks/` (`<id>/task.md` or `<id>.md`). Run a task inline with `do <id>` or unattended with `/goal do <id>`. |
+
+### Choosing subagent models
+
+`towel --models` is probe-free and accepts any provider/model string (including `#variant` suffixes) or `inherit` (aliases: `clear`, `none`, `-`).
 
 ```bash
-# Show current models (add --list to list OpenCode models / native tiers)
+# Show current models (add --list to query available models / tiers)
 towel --models
 towel --models --list
 
 # Pin any provider/model mix (OpenCode example)
 towel --models --worker google/gemini-2.5-flash --reviewer anthropic/claude-opus-4-5
 
-# Revert to inheriting the active session model
+# Inherit the active session model
 towel --models --worker inherit --reviewer inherit
 ```
 
-On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neon (High)"`, stored in `.towel/towel.json` and enforced deterministically by `.agents/hooks/agy_model_hook.py` via `PreToolUse` `overwrite` (because AGY custom agent frontmatter rejects explicit model IDs and resolves `model: pro` to Helium). All model choices (and omitted state) are preserved across `towel -y` upgrades.
+On OpenCode and Claude Code, `model:` is omitted on `worker` and `reviewer` by default so switching models in your session applies immediately. On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neon (High)"`, stored in `.towel/towel.json` and enforced by `.agents/hooks/agy_model_hook.py` via `PreToolUse` `overwrite` (AGY custom agent frontmatter rejects explicit model IDs and resolves `model: pro` to Helium). All model choices survive `towel -y` upgrades.
 
-## Deterministic tools and hooks
+## Harness support
 
-- **`.towel/tools/probe.py`** — detects build/test/lint commands, manifests, and existing docs for `/towel-explore`.
-- **`.towel/tools/notes_check.py`** — checks `.towel/notes.md` size cap (100 lines / 8,000 bytes), dead cited repo paths, missing leaf links, and unlinked leaves under `.towel/notes/`. Pass `--session` for `SessionStart` injection or `--link` for Claude Code `.claude/rules/towel-notes-*.md` symlinks.
-- **`.towel/tools/tasks_list.py`** — read-only TODO table (`list`) and dependency tree (`tree`) for `.towel/tasks/`, flagging blocked, stale, and done-with-unchecked items.
-- **`git_guard.py`** — blocks `git merge` on the default branch, `git push` targeting it, `gh pr merge`, and any commit carrying a `Co-Authored-By` trailer.
-- **`towel_repo_clean.py`** — blocks ending a turn while `.towel/` has uncommitted changes (and heals a missing `.towel/.git`).
-- **`notes_session.py`** — injects `.towel/notes.md` (and up to 3 freshness flags) at session start on AGY and Claude Code.
-- **`reviewer_guard.py`** — enforces the read-only shell allowlist in `reviewer` and prevents `worker` from spawning any subagent other than `reviewer` (or downgrading its configured model).
-- **`agy_model_hook.py`** (AGY only) — rewrites `invoke_subagent`'s `Model` argument from `.towel/towel.json` so `reviewer` and `worker` always run on their exact configured models even inside `Orchestrator`.
-- **`agy_context_watch.py`** (AGY only) — checks `transcriptPath` once per user turn (`invocationNum == 0`); once context reaches 150k tokens, shows a one-time reminder (resetting after `/compact`) to commit notes and run `/compact` at the next boundary.
+| Component | `agy` | `opencode` | `claude` |
+|---|---|---|---|
+| Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
+| Commands | `.agents/skills/towel*/SKILL.md` | `.opencode/commands/towel*.md` | `.claude/skills/towel*/SKILL.md` |
+| Load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`, also after `compact`) |
+| Compaction (~150k) | `PreInvocation` nudge (`agy_context_watch.py`) | 150k safe-idle auto-compact + handoff pointer (`towel.js`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` prompt |
+| Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
+| Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
+| Clean `.towel/` guard | `.agents/hooks.json` (`Stop`) | `.opencode/plugins/towel.js` (`experimental.idle`) | `.claude/settings.json` (`Stop`) |
+| `worker` subagent | `.agents/agents/worker.md` (`Gemini Helium (High)` via `agy_model_hook.py`) | `.opencode/agents/worker.md` (inherits session model) | `.claude/agents/worker.md` (inherits session model) |
+| `reviewer` subagent | `.agents/agents/reviewer.md` (`Gemini Neon (High)` via `agy_model_hook.py`) | `.opencode/agents/reviewer.md` (read-only permissions) | `.claude/agents/reviewer.md` (read-only hook) |
 
-All four Python hooks are dual-protocol: strict camelCase protojson with exit `0` on AGY, and snake_case / exit `2` on Claude Code and OpenCode.
+GitHub Copilot support was removed in v20.0. On `agy`, select the built-in `Orchestrator` model for routine plan/execute splitting inside your main session; use `worker` for noisy context isolation and `/towel-review` for independent diff checks.
 
-## Upgrading & migrating from v15.7 (`.ai/`)
+## Tools and hooks
 
-Re-running `towel -y` (or switching harness with `towel --harness <new> -y`) replaces the old `/framework-update` merge workflow:
+All shared Python hooks detect the harness protocol automatically: AGY gets camelCase protojson with exit `0`, while Claude Code and OpenCode get exit `2` on `PreToolUse` denials (`git_guard.py`, `reviewer_guard.py`), JSON `{"decision": "block", ...}` with exit `0` on `Stop` (`towel_repo_clean.py`), and plain stdout with exit `0` on `SessionStart` (`notes_session.py`, Claude Code only).
 
-- Automatically moves legacy **`.ai/` -> `.towel/`**, preserving the full `.git` commit history, `notes.md`, `notes/`, and `tasks/`.
-- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines, `autoMemoryEnabled` and `env` keys in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`, custom `compaction` policies) in `.opencode/opencode.json` while rewriting `.ai/notes.md` -> `.towel/notes.md`.
-- Moves retired framework files to `.towel/.upgrade-backup/<old-version>/` (same harness) or `.towel/.harness-backup/<old-harness>/` (harness switch). User-added files (such as custom hooks) are left untouched.
+| File | Scope | Role |
+|---|---|---|
+| `.towel/tools/probe.py` | All harnesses | Detects build, test, and lint commands, dependency manifests, and docs for `/towel-explore`. |
+| `.towel/tools/notes_check.py` | All harnesses | Checks `.towel/notes.md` size cap, dead cited paths, missing leaf links, and unlinked leaves; supports `--session` and `--link`. |
+| `.towel/tools/tasks_list.py` | All harnesses | Prints a read-only TODO table (`list`) or dependency graph (`tree`) for `.towel/tasks/`. |
+| `git_guard.py` | All harnesses | Blocks default-branch merges and pushes, `gh pr merge`, and `Co-Authored-By` commit trailers. |
+| `towel_repo_clean.py` | All harnesses | Blocks ending a turn while `.towel/` has uncommitted edits and heals a missing `.towel/.git`. |
+| `notes_session.py` | `agy`, `claude` | Injects `.towel/notes.md` and up to 3 freshness flags at session start. |
+| `reviewer_guard.py` | `agy`, `claude` | Enforces the read-only shell allowlist in `reviewer` and blocks unauthorized subagent spawns in `worker`. |
+| `agy_model_hook.py` | `agy` | Rewrites `invoke_subagent`'s `Model` argument from `.towel/towel.json`. |
+| `agy_context_watch.py` | `agy` | Checks `transcriptPath` once per user turn (`invocationNum == 0`) and shows a one-time reminder at 150k tokens to commit notes and run `/compact`. |
+| `.opencode/plugins/towel.js` | `opencode` | Wires `git_guard.py`, `towel_repo_clean.py`, and 150k safe-idle auto-compaction inside OpenCode. |
 
-## What was dropped in v20.0
+## Upgrading and switching harnesses
 
-- GitHub Copilot harness (`copilot`)
-- Heavy `/task` state machine, `.ai/agent/task/*`, and 1,922-line `tasks.py` (replaced by lightweight `/towel-task` TODO dropbox + `tasks_list.py`, worked inline via `do <id>` or `/goal do <id>`)
-- `/framework-update` and the `updater` subagent (replaced by deterministic `towel -y`)
-- `/framework-models` and headless model probing (replaced by probe-free `towel --models`)
-- `context_watch.py`, compaction TUI alert, JSONL diagnostics, and summary validation (replaced by minimal ~150k compaction: slim 150k clean-idle compact in `towel.js`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` in Claude Code, and `agy_context_watch.py` in AGY)
+Re-run `towel -y` to upgrade an existing scaffold, or `towel --harness <new> -y` to switch harnesses. This replaces the old `/framework-update` merge workflow:
 
-## Tests
+- Moves legacy `.ai/` to `.towel/` automatically from v15.7, keeping full `.git` history, `notes.md`, `notes/`, and `tasks/`.
+- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines, `autoMemoryEnabled` and `env` keys in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`, custom `compaction` policies) in `.opencode/opencode.json` while rewriting `.ai/notes.md` to `.towel/notes.md`.
+- Moves retired framework files to `.towel/.upgrade-backup/<old-version>/` (upgrade) or `.towel/.harness-backup/<old-harness>/` (harness switch) and leaves user-added files untouched.
+
+Compared to v15.7, v20.0 drops GitHub Copilot, the `/task` state machine and 1,922-line `tasks.py`, `/framework-update` and its `updater` subagent, `/framework-models` headless probes, and the old compaction diagnostics in favor of the minimal ~150k setup above.
+
+## Development and tests
+
+The test suite uses Python 3.9+ stdlib plus `node` (for `tests/test_opencode_plugin.py`). Run template invariants and all 14 unit test modules from the repo root:
 
 ```bash
 python3 tests/check_templates.py
 for t in tests/test_*.py; do python3 "$t" || exit 1; done
 ```
+
+See [TESTING.md](TESTING.md) for what each test module covers and [CONCEPT.md](CONCEPT.md) for design background.
