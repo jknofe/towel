@@ -56,6 +56,7 @@ def rendered_artifacts():
         "render_hook_notes_session",
         "render_hook_reviewer_guard",
         "render_hook_agy_model",
+        "render_hook_agy_context_watch",
         "render_notes_stub",
     ):
         out.append((fn, getattr(content, fn)()))
@@ -102,6 +103,7 @@ def check_python():
         "render_hook_notes_session",
         "render_hook_reviewer_guard",
         "render_hook_agy_model",
+        "render_hook_agy_context_watch",
     ):
         try:
             ast.parse(getattr(content, fn)())
@@ -170,7 +172,7 @@ def check_budget():
             "/task create", "/task do", "/task list",
             "/framework-update", "/framework-models",
             "tasks.py", "init_agent.py", "ai_repo_clean.py",
-            "context_watch.py", "llm-agent.js", ".github/prompts",
+            "/context_watch.py", "llm-agent.js", ".github/prompts",
         ):
             if retired in text:
                 fail("budget", f"{label}: still names retired {retired!r}")

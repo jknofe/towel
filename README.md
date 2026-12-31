@@ -22,7 +22,8 @@ Just like a hitchhiker's towel, it is small, light, has almost no moving parts, 
 |---|---|---|---|
 | Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
 | Commands | `.agents/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` | `.opencode/commands/{towel,towel-explore,towel-review,towel-task}.md` | `.claude/skills/{towel,towel-explore,towel-review,towel-task}/SKILL.md` |
-| Auto-load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`) |
+| Auto-load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`, also after `compact`) |
+| Context compaction (~150k) | `PreInvocation` nudge (`agy_context_watch.py`) | 150k safe-idle auto-compact + handoff pointer (`towel.js`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` prompt |
 | Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
 | Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
 | Clean `.towel/` guard | `.agents/hooks.json` (`Stop`) | `.opencode/plugins/towel.js` (`experimental.idle`) | `.claude/settings.json` (`Stop`) |
@@ -90,6 +91,7 @@ On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neo
 - **`notes_session.py`** — injects `.towel/notes.md` (and up to 3 freshness flags) at session start on AGY and Claude Code.
 - **`reviewer_guard.py`** — enforces the read-only shell allowlist in `reviewer` and prevents `worker` from spawning any subagent other than `reviewer` (or downgrading its configured model).
 - **`agy_model_hook.py`** (AGY only) — rewrites `invoke_subagent`'s `Model` argument from `.towel/towel.json` so `reviewer` and `worker` always run on their exact configured models even inside `Orchestrator`.
+- **`agy_context_watch.py`** (AGY only) — checks `transcriptPath` once per user turn (`invocationNum == 0`); once context reaches 150k tokens, shows a one-time reminder (resetting after `/compact`) to commit notes and run `/compact` at the next boundary.
 
 All four Python hooks are dual-protocol: strict camelCase protojson with exit `0` on AGY, and snake_case / exit `2` on Claude Code and OpenCode.
 
@@ -98,7 +100,7 @@ All four Python hooks are dual-protocol: strict camelCase protojson with exit `0
 Re-running `towel -y` (or switching harness with `towel --harness <new> -y`) replaces the old `/framework-update` merge workflow:
 
 - Automatically moves legacy **`.ai/` -> `.towel/`**, preserving the full `.git` commit history, `notes.md`, `notes/`, and `tasks/`.
-- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines, `autoMemoryEnabled` in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`) in `.opencode/opencode.json` while rewriting `.ai/notes.md` -> `.towel/notes.md` and removing legacy v15.x framework compaction blocks.
+- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines, `autoMemoryEnabled` and `env` keys in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`, custom `compaction` policies) in `.opencode/opencode.json` while rewriting `.ai/notes.md` -> `.towel/notes.md`.
 - Moves retired framework files to `.towel/.upgrade-backup/<old-version>/` (same harness) or `.towel/.harness-backup/<old-harness>/` (harness switch). User-added files (such as custom hooks) are left untouched.
 
 ## What was dropped in v20.0
@@ -107,7 +109,7 @@ Re-running `towel -y` (or switching harness with `towel --harness <new> -y`) rep
 - Heavy `/task` state machine, `.ai/agent/task/*`, and 1,922-line `tasks.py` (replaced by lightweight `/towel-task` TODO dropbox + `tasks_list.py`, worked inline via `do <id>` or `/goal do <id>`)
 - `/framework-update` and the `updater` subagent (replaced by deterministic `towel -y`)
 - `/framework-models` and headless model probing (replaced by probe-free `towel --models`)
-- `context_watch.py`, compaction TUI alert, and OpenCode compaction plugin machinery
+- `context_watch.py`, compaction TUI alert, JSONL diagnostics, and summary validation (replaced by minimal ~150k compaction: slim 150k clean-idle compact in `towel.js`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` in Claude Code, and `agy_context_watch.py` in AGY)
 
 ## Tests
 

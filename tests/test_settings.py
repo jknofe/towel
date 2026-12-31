@@ -38,20 +38,26 @@ def main():
     f = root / ".claude/settings.json"
     s = json.loads(f.read_text(encoding="utf-8"))
     check(s.get("autoMemoryEnabled") is False, "default autoMemoryEnabled is False")
-    check({"PreToolUse", "Stop", "SessionStart"} == set(s["hooks"].keys()),
+    check(s.get("env") == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "40"},
+          f"default env override: {s.get('env')}")
+    check({"PreToolUse", "Stop", "PreCompact", "SessionStart"} == set(s["hooks"].keys()),
           f"claude hooks: {list(s['hooks'].keys())}")
     check("towel_repo_clean.py" in json.dumps(s["hooks"]["Stop"]),
           "Stop hook uses towel_repo_clean.py")
     check("notes_check.py" in json.dumps(s["permissions"]["allow"]),
           "allowlist uses notes_check.py")
 
-    # Preserve user's autoMemoryEnabled=True on forced re-init.
+    # Preserve user's autoMemoryEnabled=True and env overrides on forced re-init.
     s["autoMemoryEnabled"] = True
+    s["env"]["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = "55"
+    s["env"]["MY_FLAG"] = "1"
     s["permissions"]["allow"].append("Bash(make lint:*)")
     f.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
     init(root)
     s2 = json.loads(f.read_text(encoding="utf-8"))
     check(s2["autoMemoryEnabled"] is True, "re-init keeps user's True")
+    check(s2["env"] == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "55", "MY_FLAG": "1"},
+          f"re-init keeps user env: {s2.get('env')}")
     check("Bash(make lint:*)" not in s2["permissions"]["allow"],
           "re-init regenerates permissions")
 

@@ -40,18 +40,28 @@ def write_owned(path: Path, stub: str, created: list, skipped: list,
 
 def write_settings(path: Path, text: str, force: bool, created: list,
                    skipped: list):
-    """Preserve user's `autoMemoryEnabled` setting in `.claude/settings.json`."""
-    kept = None
+    """Preserve user's `autoMemoryEnabled` and `env` keys in `.claude/settings.json`."""
+    kept_mem = None
+    kept_env = None
     if path.is_file():
         try:
-            kept = json.loads(path.read_text(encoding="utf-8")).get(
-                "autoMemoryEnabled")
+            old = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(old, dict):
+                kept_mem = old.get("autoMemoryEnabled")
+                kept_env = old.get("env")
         except (ValueError, AttributeError):
-            kept = None
-    if isinstance(kept, bool):
-        data = json.loads(text)
-        data["autoMemoryEnabled"] = kept
-        text = json.dumps(data, indent=2) + "\n"
+            kept_mem = None
+            kept_env = None
+    data = json.loads(text)
+    if isinstance(kept_mem, bool):
+        data["autoMemoryEnabled"] = kept_mem
+    if isinstance(kept_env, dict):
+        merged_env = dict(data.get("env") or {})
+        for k, v in kept_env.items():
+            if isinstance(k, str) and isinstance(v, str):
+                merged_env[k] = v
+        data["env"] = merged_env
+    text = json.dumps(data, indent=2) + "\n"
     write(path, text, force, created, skipped)
 
 
@@ -426,6 +436,8 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
               content.render_hook_reviewer_guard(), force, created, skipped)
         write(agy / "hooks" / "agy_model_hook.py",
               content.render_hook_agy_model(), force, created, skipped)
+        write(agy / "hooks" / "agy_context_watch.py",
+              content.render_hook_agy_context_watch(), force, created, skipped)
         write(agy / "hooks" / "reviewer-hooks.json",
               content.render_agy_reviewer_hooks_json(), force, created, skipped)
         write(agy / "hooks" / "worker-hooks.json",

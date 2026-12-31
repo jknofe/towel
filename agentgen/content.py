@@ -251,6 +251,10 @@ def render_hook_agy_model() -> str:
     return render.load("hooks/agy_model_hook.py")
 
 
+def render_hook_agy_context_watch() -> str:
+    return render.load("hooks/agy_context_watch.py")
+
+
 def render_opencode_plugin() -> str:
     return render.load("hooks/opencode_plugin.js")
 
@@ -259,7 +263,22 @@ def render_agy_hooks_json() -> str:
     """Workspace hooks (`.agents/hooks.json`); commands run with cwd=.agents/."""
     hooks = {
         "towel": {
-            "SessionStart": [
+            "PreCompact": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": (
+                            "printf 'Keep: latest user ask, active "
+                            ".towel/.current task, modified files, verified "
+                            "check/lint results, and next step. Omit completed "
+                            "tangents and facts already in .towel/notes.md.\\n'"
+                        ),
+                    }
+                ],
+            }
+        ],
+        "SessionStart": [
                 {
                     "type": "command",
                     "command": "python3 ./hooks/notes_session.py",
@@ -287,6 +306,13 @@ def render_agy_hooks_json() -> str:
                         }
                     ],
                 },
+            ],
+            "PreInvocation": [
+                {
+                    "type": "command",
+                    "command": "python3 ./hooks/agy_context_watch.py",
+                    "timeout": 5,
+                }
             ],
             "Stop": [
                 {
@@ -370,6 +396,21 @@ def render_settings_json() -> str:
                 ],
             }
         ],
+        "PreCompact": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": (
+                            "printf 'Keep: latest user ask, active "
+                            ".towel/.current task, modified files, verified "
+                            "check/lint results, and next step. Omit completed "
+                            "tangents and facts already in .towel/notes.md.\\n'"
+                        ),
+                    }
+                ],
+            }
+        ],
         "SessionStart": [
             {
                 "matcher": "startup|resume|clear|compact",
@@ -386,6 +427,7 @@ def render_settings_json() -> str:
     }
     return json.dumps({
         "autoMemoryEnabled": False,
+        "env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": CLAUDE_AUTOCOMPACT_PCT},
         "permissions": {"allow": allow},
         "hooks": hooks,
     }, indent=2) + "\n"
@@ -403,5 +445,6 @@ def render_opencode_config() -> str:
     return json.dumps({
         "permissions": rules,
         "instructions": [NOTES_INSTRUCTION],
+        "compaction": dict(OPENCODE_COMPACTION),
         "experimental": {"subagent_depth": OPENCODE_SUBAGENT_DEPTH},
     }, indent=2) + "\n"

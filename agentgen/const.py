@@ -19,12 +19,17 @@ AGY_DIR = ".agents"
 OPENCODE_DIR = ".opencode"
 OPENCODE_SUBAGENT_DEPTH = 2
 
-# Legacy OpenCode compaction blocks emitted by v15.4-v15.7; removed on
-# upgrade while preserving any custom user compaction policy.
+# Minimal OpenCode compaction defaults: native auto trigger stays on as safety
+# net, short 10k verbatim tail kept beside the summary. Only v15.4/v15.5's
+# broken `auto: false` block is replaced on upgrade; custom policies survive.
+OPENCODE_COMPACTION = {"auto": True, "background": False,
+                       "keep": {"tokens": 10000}}
 OPENCODE_COMPACTION_LEGACY = (
-    {"auto": True, "background": False, "keep": {"tokens": 10000}},
     {"auto": False, "background": False, "keep": {"tokens": 0}},
 )
+
+# Default Claude Code auto-compact override (~150k-165k on 400k models).
+CLAUDE_AUTOCOMPACT_PCT = "40"
 
 AGENTS_IMPORT = "@AGENTS.md"
 

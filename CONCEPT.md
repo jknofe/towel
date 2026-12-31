@@ -11,9 +11,12 @@ harnesses with full native hook and subagent parity (**Antigravity `agy`**,
 **OpenCode**, **Claude Code**). Dropped: GitHub Copilot, the `/task` state
 machine and `tasks.py`, `/framework-update` and `updater`, `/framework-models`
 and headless model probes (replaced by probe-free `towel --models` with free
-multi-provider selection), `context_watch.py`, and the OpenCode compaction
-plugin. Upgrades and `.ai/` -> `.towel/` migrations are deterministic via
-`towel -y`.
+multi-provider selection), `context_watch.py`, compaction TUI alert, and
+OpenCode JSONL compaction diagnostics (replaced by minimal ~150k compaction:
+slim clean-idle trigger + recovery pointer in `towel.js`,
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` on Claude Code, and
+`agy_context_watch.py` on AGY). Upgrades and `.ai/` -> `.towel/` migrations are
+deterministic via `towel -y`.
 
 The sections below preserve the v15.7 concept and measurement history that
 grounded these cuts.

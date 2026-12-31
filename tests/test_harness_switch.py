@@ -122,7 +122,7 @@ def main():
     oc_cfg = json.loads((oc / ".opencode/opencode.json").read_text())
     check(oc_cfg["instructions"] == ["docs/custom.md", ".towel/notes.md"]
           and oc_cfg.get("model") == "openai/gpt-5.4"
-          and "compaction" not in oc_cfg,
+          and oc_cfg.get("compaction") == {"auto": True, "background": False, "keep": {"tokens": 10000}},
           f"oc: opencode.json migrated cleanly: {oc_cfg}")
 
     # 2. Cross-harness migration: v15.7 opencode (.ai/) -> v20.0 agy (.towel/).

@@ -1,10 +1,12 @@
-// OpenCode V2 plugin for towel: git guardrails and clean .towel repo check.
+// OpenCode V2 plugin for towel: git guardrails, clean .towel check, and
+// minimal 150k safe-idle auto-compaction with a lean handoff pointer.
 import { spawnSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
 import { join, resolve } from "node:path"
 
 const HOOKS = ".opencode/hooks"
 const MAX_OWNERS = 1024
+const COMPACT_AT = 150000
 
 function run(directory, script, payload) {
   return spawnSync("python3", [join(directory, HOOKS, script)], {
@@ -62,6 +64,20 @@ export default {
     }
 
     const told = new Set()
+    const compacted = new Map()
+
+    await ctx.session.hook("compaction", async (event) => {
+      if (!(await own(event.sessionID))) return
+      event.system.push({
+        type: "text",
+        text: [
+          "Write a lean handoff for the latest user ask only.",
+          "Keep: current ask, active .towel/.current task (if relevant), modified files, verified check/lint results, and next move.",
+          "Omit completed tangents and facts already in .towel/notes.md.",
+          "- Full history (read-only): `opencode session export " + event.sessionID + "`",
+        ].join("\n"),
+      })
+    })
 
     await ctx.tool.hook("execute.before", (call) => {
       const result = run(directory, "git_guard.py", {
@@ -80,6 +96,7 @@ export default {
       }
       if (session.parentID) return
       if (background.length > 0 || await descendantBusy(ctx, sessionID)) return
+
       const result = run(directory, "towel_repo_clean.py", {
         cwd: directory, stop_hook_active: told.delete(sessionID),
       })
@@ -89,11 +106,30 @@ export default {
       } catch {
         return
       }
-      if (verdict.decision !== "block") return
-      told.add(sessionID)
-      await ctx.session.synthetic({
-        sessionID, text: verdict.reason, description: "Uncommitted .towel changes",
-      })
+      if (verdict.decision === "block") {
+        told.add(sessionID)
+        await ctx.session.synthetic({
+          sessionID, text: verdict.reason, description: "Uncommitted .towel changes",
+        })
+        return
+      }
+
+      if (typeof ctx.session.context !== "function" || typeof ctx.session.compact !== "function") return
+      try {
+        const messages = await ctx.session.context({ sessionID })
+        const last = messages.findLast((m) => m.type === "assistant" && m.tokens)
+        if (!last?.id || compacted.get(sessionID) === last.id) return
+        const idx = messages.indexOf(last)
+        if (messages.slice(idx + 1).some((m) => m.type === "compaction")) return
+        const t = last.tokens ?? {}
+        const tokens = (t.input ?? 0) + (t.cache?.read ?? 0) + (t.cache?.write ?? 0)
+        if (tokens < COMPACT_AT) return
+        if (compacted.size >= MAX_OWNERS) compacted.clear()
+        compacted.set(sessionID, last.id)
+        await ctx.session.compact({ sessionID })
+      } catch {
+        return
+      }
     })
   },
 }

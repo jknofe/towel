@@ -10,7 +10,7 @@ for t in tests/test_*.py; do echo "=== $t ==="; python3 "$t" || exit 1; done
 | Test | Covers |
 |---|---|
 | `tests/check_templates.py` | No orphan templates, no unfilled `${slot}`, valid Python AST & JSON, no em dashes, `AGENTS.md` word budget (<500 words), same commands across all 3 harnesses |
-| `tests/test_agy.py` | `.agents/` scaffold layout, exact AGY tool names, valid hook JSON configs, `hooks:` relative path resolution |
+| `tests/test_agy.py` | `.agents/` scaffold layout, exact AGY tool names, valid hook JSON configs, `hooks:` relative path resolution, `agy_model_hook.py`, `agy_context_watch.py` |
 | `tests/test_git_guard.py` | Default-branch merge/push, `gh pr merge`, `Co-Authored-By`, `rtk` unwrapping on both AGY protojson (exit `0`) and Claude/OpenCode (exit `2`) |
 | `tests/test_towel_repo_clean.py` | Turn-end dirty `.towel/` guard and repo healing on AGY (`continuationActive`/`terminationReason`/`continue`) and Claude/OpenCode (`stop_hook_active`/`block`) |
 | `tests/test_reviewer_guard.py` | Read-only shell allowlist (synced with `const.REVIEWER_SHELL`) and worker spawn guard on AGY and Claude Code |

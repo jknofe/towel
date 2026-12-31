@@ -40,14 +40,15 @@ def main():
           f"fresh instructions: {d.get('instructions')}")
     check(d.get("experimental") == {"subagent_depth": 2},
           f"fresh experimental: {d.get('experimental')}")
-    check("compaction" not in d, "fresh v20 has no compaction override")
+    check(d.get("compaction") == {"auto": True, "background": False, "keep": {"tokens": 10000}},
+          f"fresh compaction defaults: {d.get('compaction')}")
     check(d.get("permissions"), "fresh permissions present")
 
     # Migrate legacy .ai/notes.md in instructions, preserve order + custom keys.
     d["instructions"] = ["docs/a.md", ".ai/notes.md", "z/*.md"]
     d["model"] = "openai/gpt-5.4"
     d["provider"] = {"custom": {}}
-    d["compaction"] = {"auto": True, "background": False, "keep": {"tokens": 10000}}
+    d["compaction"] = {"auto": False, "background": False, "keep": {"tokens": 0}}
     d["experimental"] = {"todo": True, "subagent_depth": 1}
     f.write_text(json.dumps(d), encoding="utf-8")
     init(root)
@@ -56,7 +57,8 @@ def main():
           f"remapped in order: {d2['instructions']}")
     check(d2.get("model") == "openai/gpt-5.4" and "provider" in d2,
           "user model and provider preserved")
-    check("compaction" not in d2, "legacy v15.7 compaction block dropped")
+    check(d2.get("compaction") == {"auto": True, "background": False, "keep": {"tokens": 10000}},
+          f"legacy 15.4 compaction replaced with v20 default: {d2.get('compaction')}")
     check(d2["experimental"] == {"todo": True, "subagent_depth": 2},
           f"experimental preserved and depth raised: {d2['experimental']}")
 

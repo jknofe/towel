@@ -57,6 +57,7 @@ def main():
         ".agents/hooks/notes_session.py",
         ".agents/hooks/reviewer_guard.py",
         ".agents/hooks/agy_model_hook.py",
+        ".agents/hooks/agy_context_watch.py",
         ".agents/hooks/reviewer-hooks.json",
         ".agents/hooks/worker-hooks.json",
         ".agents/agents/reviewer.md",
@@ -116,8 +117,10 @@ def main():
     hooks = json.loads(hooks_path.read_text())
     towel_hooks = hooks["towel"]
     check("SessionStart" in towel_hooks and "PreToolUse" in towel_hooks
-          and "Stop" in towel_hooks, "hooks.json has all 3 events")
-    for h in towel_hooks["SessionStart"] + towel_hooks["Stop"]:
+          and "PreInvocation" in towel_hooks and "Stop" in towel_hooks,
+          "hooks.json has all 4 events")
+    for h in (towel_hooks["SessionStart"] + towel_hooks["PreInvocation"]
+              + towel_hooks["Stop"]):
         script = (hooks_path.parent / h["command"].split()[-1]).resolve()
         check(script.is_file(), f"workspace hook script exists: {script}")
     matchers = {g["matcher"] for g in towel_hooks["PreToolUse"]}
@@ -169,6 +172,38 @@ def main():
     (root / ".towel/towel.json").write_text(json.dumps(stamp, indent=2) + "\n")
     rc, out = invoke_hook("reviewer")
     check(rc == 0 and out == {}, f"inherit passes through: {rc} {out}")
+
+    # Direct test of agy_context_watch.py (gating, threshold, debounce, reset).
+    cw_hook = root / ".agents/hooks/agy_context_watch.py"
+    art_dir = root / "artifacts"
+    tr = root / "transcript.jsonl"
+    def cw(inv_num, inp, cache=0):
+        tr.write_text(json.dumps({"input_tokens": inp, "cache_read_tokens": cache}) + "\n")
+        res = subprocess.run(
+            [sys.executable, str(cw_hook)],
+            input=json.dumps({
+                "hookEventName": "PreInvocation",
+                "invocationNum": inv_num,
+                "conversationId": "conv-1",
+                "transcriptPath": str(tr),
+                "artifactDirectoryPath": str(art_dir),
+            }),
+            capture_output=True, text=True,
+        )
+        return res.returncode, json.loads(res.stdout)
+
+    check(cw(1, 200000) == (0, {}), "context watch skips invocationNum != 0")
+    check(cw(0, 100000) == (0, {}), "context watch silent below 150k")
+    rc, out = cw(0, 60000, 100000)
+    sm = out["injectSteps"][0]["systemMessage"]
+    check(rc == 0 and "160k" in sm["systemMessage"]
+          and "user_markdown" in sm["metadata"],
+          f"context watch warns at 160k: {out}")
+    check(cw(0, 170000) == (0, {}), "context watch debounces repeated warnings")
+    check(cw(0, 40000) == (0, {}), "context watch resets below 150k")
+    rc, out = cw(0, 155000)
+    check(rc == 0 and "155k" in out["injectSteps"][0]["systemMessage"]["systemMessage"],
+          f"context watch warns again after reset: {out}")
 
     if FAILS:
         for m in FAILS:
