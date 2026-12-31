@@ -8,8 +8,7 @@ Run an adversarial, fresh-context review of the current changes using the
 1. Inspect what changed with `git status --short` and `git diff --stat` (plus
    `git diff --staged --stat` if changes are staged). If there is no diff, ask
    the user which commit range or branch to review.
-2. Spawn a fresh `reviewer` subagent (passing no model override so its agent
-   file controls the model; reuse an existing `reviewer` session only when
+2. Spawn a fresh `reviewer` subagent (passing no model override so towel controls the model; reuse an existing `reviewer` session only when
    re-reviewing fixes to the same diff). Include in the prompt:
    - The stated goal, constraints, and any focus from: ${arg_focus}
    - The diff command or range to inspect (e.g., `git diff` or `git diff main..HEAD`).

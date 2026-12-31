@@ -38,31 +38,106 @@ def write_owned(path: Path, stub: str, created: list, skipped: list,
     created.append(path)
 
 
+_TOWEL_CLAUDE_HOOK_MARKERS = (
+    ".claude/hooks/git_guard.py",
+    ".claude/hooks/towel_repo_clean.py",
+    ".claude/hooks/notes_session.py",
+    ".claude/hooks/reviewer_guard.py",
+    ".claude/hooks/ai_repo_clean.py",
+    ".towel/.current",
+    ".ai/agent/task",
+)
+
+
+def _is_towel_claude_hook(cmd) -> bool:
+    return isinstance(cmd, str) and any(
+        m in cmd for m in _TOWEL_CLAUDE_HOOK_MARKERS
+    )
+
+
 def write_settings(path: Path, text: str, force: bool, created: list,
                    skipped: list):
-    """Preserve user's `autoMemoryEnabled` and `env` keys in `.claude/settings.json`."""
-    kept_mem = None
-    kept_env = None
+    """Preserve user settings, permissions, and custom hooks in `.claude/settings.json`."""
+    old = {}
     if path.is_file():
         try:
-            old = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(old, dict):
-                kept_mem = old.get("autoMemoryEnabled")
-                kept_env = old.get("env")
+            parsed = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                old = parsed
         except (ValueError, AttributeError):
-            kept_mem = None
-            kept_env = None
+            old = {}
     data = json.loads(text)
+    kept_mem = old.get("autoMemoryEnabled")
     if isinstance(kept_mem, bool):
         data["autoMemoryEnabled"] = kept_mem
+    kept_env = old.get("env")
     if isinstance(kept_env, dict):
         merged_env = dict(data.get("env") or {})
         for k, v in kept_env.items():
             if isinstance(k, str) and isinstance(v, str):
                 merged_env[k] = v
         data["env"] = merged_env
+
+    old_perms = old.get("permissions")
+    if isinstance(old_perms, dict):
+        perms = data.setdefault("permissions", {})
+        for k, v in old_perms.items():
+            if k not in perms:
+                perms[k] = v
+        old_allow = old_perms.get("allow")
+        if isinstance(old_allow, list):
+            allow = perms.setdefault("allow", [])
+            for entry in old_allow:
+                if (isinstance(entry, str) and entry not in allow
+                        and ".ai/" not in entry):
+                    allow.append(entry)
+
+    old_hooks = old.get("hooks")
+    if isinstance(old_hooks, dict):
+        hooks = data.setdefault("hooks", {})
+        for event, groups in old_hooks.items():
+            if not isinstance(event, str) or not isinstance(groups, list):
+                continue
+            user_groups = []
+            for group in groups:
+                if isinstance(group, dict) and isinstance(group.get("hooks"), list):
+                    kept_handlers = [
+                        h for h in group["hooks"]
+                        if not (isinstance(h, dict)
+                                and _is_towel_claude_hook(h.get("command")))
+                    ]
+                    if kept_handlers:
+                        user_groups.append({**group, "hooks": kept_handlers})
+                elif (isinstance(group, dict)
+                      and not _is_towel_claude_hook(group.get("command"))):
+                    user_groups.append(group)
+            if user_groups:
+                if event in hooks:
+                    for ug in user_groups:
+                        if ug not in hooks[event]:
+                            hooks[event].append(ug)
+                else:
+                    hooks[event] = user_groups
+
     text = json.dumps(data, indent=2) + "\n"
     write(path, text, force, created, skipped)
+
+
+def write_agy_hooks_json(path: Path, text: str, force: bool, created: list,
+                         skipped: list):
+    """Replace only the `towel` block in `.agents/hooks.json`; keep user blocks."""
+    fresh = json.loads(text)
+    merged = dict(fresh)
+    if path.is_file():
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            old = None
+        if isinstance(old, dict):
+            for k, v in old.items():
+                if k != "towel":
+                    merged[k] = v
+    write(path, json.dumps(merged, indent=2) + "\n", force, created, skipped)
 
 
 def write_opencode_config(path: Path, text: str, force: bool, created: list,
@@ -420,12 +495,12 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
     if harness == "agy":
         agy = root / AGY_DIR
         for rel, body in content.render_agy_skills(
-                content.command_specs(harness, "$ARGUMENTS")).items():
+                content.command_specs(harness)).items():
             write(agy / "skills" / rel, body, force, created, skipped)
-        write_agent(agy / "agents" / "reviewer.md",
-                    content.render_agy_reviewer(), force, created, skipped)
-        write_agent(agy / "agents" / "worker.md",
-                    content.render_agy_worker(), force, created, skipped)
+        write(agy / "agents" / "reviewer.md",
+              content.render_agy_reviewer(), force, created, skipped)
+        write(agy / "agents" / "worker.md",
+              content.render_agy_worker(), force, created, skipped)
         write(agy / "hooks" / "git_guard.py",
               content.render_hook_git_guard(), force, created, skipped)
         write(agy / "hooks" / "towel_repo_clean.py",
@@ -442,8 +517,9 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
               content.render_agy_reviewer_hooks_json(), force, created, skipped)
         write(agy / "hooks" / "worker-hooks.json",
               content.render_agy_worker_hooks_json(), force, created, skipped)
-        write(agy / "hooks.json",
-              content.render_agy_hooks_json(), force, created, skipped)
+        write_agy_hooks_json(agy / "hooks.json",
+                             content.render_agy_hooks_json(),
+                             force, created, skipped)
     elif harness == "opencode":
         oc = root / OPENCODE_DIR
         for fname, body in content.render_opencode_commands(
@@ -538,4 +614,8 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
     print(f"\n.towel: notes.md  |  AGENTS.md + {entry}"
           f"  |  project: {name}  |  harness: {harness}"
           f"  |  v{FRAMEWORK_VERSION}")
+    if (harness == "agy" and isinstance(agy_models, dict)
+            and "Neon" in str(agy_models.get("reviewer") or "")):
+        print("tip: AGY reviewer defaults to Gemini Neon (High); "
+              "without Neon access, run: towel --models --reviewer inherit")
     return 0

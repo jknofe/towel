@@ -54,7 +54,9 @@ def _split_frontmatter(raw: str):
     raise ValueError("template frontmatter has no description")
 
 
-def command_specs(harness: str, arg_focus: str = "$ARGUMENTS") -> list:
+def command_specs(harness: str, arg_focus: str = None) -> list:
+    if arg_focus is None:
+        arg_focus = "the user's message" if harness == "agy" else "$ARGUMENTS"
     hook_offer = render.load(f"skills/fragments/{harness}/hook-offer.md")
     specs = []
     for name in SKILLS:
@@ -267,22 +269,7 @@ def render_agy_hooks_json() -> str:
     """Workspace hooks (`.agents/hooks.json`); commands run with cwd=.agents/."""
     hooks = {
         "towel": {
-            "PreCompact": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": (
-                            "printf 'Keep: latest user ask, active "
-                            ".towel/.current task, modified files, verified "
-                            "check/lint results, and next step. Omit completed "
-                            "tangents and facts already in .towel/notes.md.\\n'"
-                        ),
-                    }
-                ],
-            }
-        ],
-        "SessionStart": [
+            "SessionStart": [
                 {
                     "type": "command",
                     "command": "python3 ./hooks/notes_session.py",
@@ -363,7 +350,12 @@ def render_agy_worker_hooks_json() -> str:
                             "type": "command",
                             "command": "python3 ./reviewer_guard.py",
                             "timeout": 15,
-                        }
+                        },
+                        {
+                            "type": "command",
+                            "command": "python3 ./agy_model_hook.py",
+                            "timeout": 15,
+                        },
                     ],
                 }
             ]

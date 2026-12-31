@@ -109,7 +109,7 @@ towel --models --worker google/gemini-2.5-flash --reviewer anthropic/claude-opus
 towel --models --worker inherit --reviewer inherit
 ```
 
-On OpenCode and Claude Code, `model:` is omitted on `worker` and `reviewer` by default so switching models in your session applies immediately. On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neon (High)"`, stored in `.towel/towel.json` and enforced by `.agents/hooks/agy_model_hook.py` via `PreToolUse` `overwrite` (AGY custom agent frontmatter rejects explicit model IDs and resolves `model: pro` to Helium). All model choices survive `towel -y` upgrades.
+On OpenCode and Claude Code, `model:` is omitted on `worker` and `reviewer` by default so switching models in your session applies immediately. On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neon (High)"`, stored in `.towel/towel.json` and enforced by `.agents/hooks/agy_model_hook.py` via `PreToolUse` `overwrite` (AGY custom agent frontmatter rejects explicit model IDs and resolves `model: pro` to Helium). If your AGY plan does not include Gemini Neon, run `towel --models --reviewer inherit` (or set both roles to `inherit`). All model choices survive `towel -y` upgrades.
 
 ## Harness support
 
@@ -149,7 +149,7 @@ All shared Python hooks detect the harness protocol automatically: AGY gets came
 Re-run `towel -y` to upgrade an existing scaffold, or `towel --harness <new> -y` to switch harnesses. This replaces the old `/framework-update` merge workflow:
 
 - Moves legacy `.ai/` to `.towel/` automatically from v15.7, keeping full `.git` history, `notes.md`, `notes/`, and `tasks/`.
-- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines, `autoMemoryEnabled` and `env` keys in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`, custom `compaction` policies) in `.opencode/opencode.json` while rewriting `.ai/notes.md` to `.towel/notes.md`.
+- Preserves `GENERATED:project-context` in `AGENTS.md`, subagent `model:` lines (OpenCode and Claude Code; AGY strips any stale `model:` line so `agy_model_hook.py` stays in charge), custom top-level hook blocks in `.agents/hooks.json`, `autoMemoryEnabled`, `env`, custom `hooks`, and custom `permissions.allow` entries in `.claude/settings.json`, and user keys (`model`, `provider`, MCP servers, extra `instructions`, custom `compaction` policies) in `.opencode/opencode.json` while rewriting `.ai/notes.md` to `.towel/notes.md`.
 - Moves retired framework files to `.towel/.upgrade-backup/<old-version>/` (upgrade) or `.towel/.harness-backup/<old-harness>/` (harness switch) and leaves user-added files untouched.
 
 Compared to v15.7, v20.0 drops GitHub Copilot, the `/task` state machine and 1,922-line `tasks.py`, `/framework-update` and its `updater` subagent, `/framework-models` headless probes, and the old compaction diagnostics in favor of the minimal ~150k setup above.

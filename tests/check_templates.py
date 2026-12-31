@@ -145,7 +145,7 @@ def check_names():
 
 def check_no_stray_injections():
     for harness in HARNESSES:
-        specs = content.command_specs(harness, "$ARGUMENTS")
+        specs = content.command_specs(harness)
         if harness == "claude":
             files = content.render_skills(specs)
         elif harness == "opencode":
@@ -157,6 +157,8 @@ def check_no_stray_injections():
                 fail("injection", f"{harness} {fname}: unexpected !` shell injection")
             if harness == "opencode" and "$ARGUMENTS" not in text:
                 fail("opencode", f"{fname}: missing $ARGUMENTS")
+            if harness == "agy" and "$ARGUMENTS" in text:
+                fail("agy", f"{fname}: literal $ARGUMENTS not expanded by AGY")
 
 
 def check_budget():

@@ -47,19 +47,42 @@ def main():
     check("notes_check.py" in json.dumps(s["permissions"]["allow"]),
           "allowlist uses notes_check.py")
 
-    # Preserve user's autoMemoryEnabled=True and env overrides on forced re-init.
+    # Preserve user's autoMemoryEnabled, env, permissions, and custom hooks on forced re-init.
     s["autoMemoryEnabled"] = True
     s["env"]["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = "55"
     s["env"]["MY_FLAG"] = "1"
     s["permissions"]["allow"].append("Bash(make lint:*)")
+    s["permissions"]["allow"].append("Bash(python3 .ai/tools/foo.py:*)")
+    s["permissions"]["deny"] = ["Bash(rm -rf /:*)"]
+    s["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "make lint"}]})
+    s["hooks"]["PostToolUse"] = [
+        {"matcher": "Write", "hooks": [{"type": "command", "command": "echo post"}]}
+    ]
     f.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
+    init(root)
     init(root)
     s2 = json.loads(f.read_text(encoding="utf-8"))
     check(s2["autoMemoryEnabled"] is True, "re-init keeps user's True")
     check(s2["env"] == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "55", "MY_FLAG": "1"},
           f"re-init keeps user env: {s2.get('env')}")
-    check("Bash(make lint:*)" not in s2["permissions"]["allow"],
-          "re-init regenerates permissions")
+    check(s2["permissions"]["allow"].count("Bash(make lint:*)") == 1,
+          f"re-init preserves custom allow once: {s2['permissions']['allow']}")
+    check("Bash(python3 .ai/tools/foo.py:*)" not in s2["permissions"]["allow"],
+          f"re-init drops legacy .ai/ allow: {s2['permissions']['allow']}")
+    check(s2["permissions"].get("deny") == ["Bash(rm -rf /:*)"],
+          f"re-init preserves permissions.deny: {s2['permissions']}")
+    stop_cmds = [
+        h["command"]
+        for g in s2["hooks"]["Stop"]
+        for h in g.get("hooks", [])
+    ]
+    check(stop_cmds.count("make lint") == 1,
+          f"re-init preserves custom Stop hook once: {stop_cmds}")
+    check(sum("towel_repo_clean.py" in c for c in stop_cmds) == 1,
+          f"re-init keeps single towel Stop hook: {stop_cmds}")
+    check(s2["hooks"].get("PostToolUse") == [
+        {"matcher": "Write", "hooks": [{"type": "command", "command": "echo post"}]}
+    ], f"re-init preserves custom PostToolUse event: {s2['hooks'].get('PostToolUse')}")
 
     # Broken / non-boolean autoMemoryEnabled resets to False.
     f.write_text('{"autoMemoryEnabled": "yes"}', encoding="utf-8")

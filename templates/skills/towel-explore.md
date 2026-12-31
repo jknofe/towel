@@ -38,4 +38,4 @@ What pays is what the repository cannot state itself.
 5. Check the hub with `python3 ${tools_dir}/notes_check.py` if it changed.
    Commit `.towel` (`git -C .towel add notes.md && git -C .towel commit -m "explore: project context"`, plus any new leaves).
 ${hook_offer}
-${arg_focus}
+Focus: ${arg_focus}

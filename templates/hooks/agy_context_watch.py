@@ -2,7 +2,7 @@
 """PreInvocation hook (AGY): warn once per cycle when context reaches 150k tokens.
 
 Gated on `invocationNum == 0` so it checks once per user turn rather than
-before every tool call. Tail-reads up to 64 KB of `transcriptPath` (falling
+before every tool call. Tail-reads up to 512 KB of `transcriptPath` (falling
 back to sibling `transcript_full.jsonl`), debounces via a tiny state file under
 `artifactDirectoryPath/scratch/`, and resets once tokens drop below 150k
 (for example after `/compact`).
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 THRESHOLD = 150000
-TAIL_BYTES = 65536
+TAIL_BYTES = 512 * 1024
 
 
 def last_token_count(transcript_path):

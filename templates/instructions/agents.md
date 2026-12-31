@@ -21,8 +21,8 @@ Fix every `BLOCKING:` item and re-review until `VERDICT: PASS`; record
 Keep going when no input is needed; put status notes beside the next action.
 Ask all questions together with `${ask_tool}` only when blocked or before
 unrequested destructive actions (deleting data, force-pushing default branch,
-editing outside this repo). End every run with `Blocked on me`, `Changed`,
-`Found`.
+editing outside this repo). End every work run with `Blocked on me`, `Changed`,
+`Found` (skip on trivial Q&A).
 
 ## Protocol
 1. `.towel/notes.md` is loaded at session start (read if absent); open
