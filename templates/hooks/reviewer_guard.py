@@ -18,6 +18,8 @@ Dual-protocol:
   Deny prints JSON + stderr and exits 2.
 """
 import json
+import os
+from pathlib import Path
 import shlex
 import sys
 
@@ -152,6 +154,27 @@ if not isinstance(data, dict):
 
 IS_AGY = "hookEventName" in data or "toolCall" in data
 
+def configured_reviewer_model(data):
+    """Return configured AGY reviewer model from `.towel/towel.json`, or ''."""
+    cwd = data.get("cwd")
+    root = Path(cwd) if isinstance(cwd, str) and os.path.isdir(cwd) else None
+    if root is None:
+        ws = data.get("workspacePaths")
+        if isinstance(ws, list) and ws and isinstance(ws[0], str) and os.path.isdir(ws[0]):
+            root = Path(ws[0])
+    if root is None:
+        root = Path(__file__).resolve().parents[2]
+    stamp = root / ".towel" / "towel.json"
+    if not stamp.is_file():
+        return ""
+    try:
+        models = json.loads(stamp.read_text(encoding="utf-8")).get("models")
+        val = models.get("reviewer") if isinstance(models, dict) else ""
+        return val.strip() if isinstance(val, str) else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
 if IS_AGY:
     tool_call = data.get("toolCall") or {}
     if not isinstance(tool_call, dict):
@@ -165,9 +188,12 @@ if IS_AGY:
         if sub != "reviewer":
             deny(f"Blocked: the worker may spawn only `reviewer` (got {sub!r}), "
                  "for the review gate; never hand steps to another agent.")
-        if targs.get("Model"):
-            deny("Blocked: pass no model when spawning `reviewer`; its agent "
-                 "file names its model.")
+        requested = targs.get("Model")
+        if requested:
+            configured = configured_reviewer_model(data)
+            if not configured or requested != configured:
+                deny(f"Blocked: do not override `reviewer` model to {requested!r}; "
+                     "omit `Model` so `.towel/towel.json` controls it.")
         allow()
     command = targs.get("CommandLine") if tname == "run_command" else None
 else:

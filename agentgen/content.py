@@ -136,12 +136,12 @@ def render_worker_agent() -> str:
 
 
 def render_agy_reviewer() -> str:
+    """AGY reviewer agent (no `model:` key so `agy_model_hook.py` pins it)."""
     _desc, body = _split_frontmatter(render_reviewer_agent())
     return (
         "---\n"
         "name: reviewer\n"
         f'description: "{REVIEWER_DESC}"\n'
-        f"model: {DEFAULT_MODELS['agy']['reviewer']}\n"
         "subagent: true\n"
         "mainAgent: false\n"
         "tools:\n"
@@ -156,12 +156,12 @@ def render_agy_reviewer() -> str:
 
 
 def render_agy_worker() -> str:
+    """AGY worker agent (no `model:` key so `agy_model_hook.py` pins it)."""
     _desc, body = _split_frontmatter(render_worker_agent())
     return (
         "---\n"
         "name: worker\n"
         f'description: "{WORKER_DESC}"\n'
-        f"model: {DEFAULT_MODELS['agy']['worker']}\n"
         "subagent: true\n"
         "mainAgent: false\n"
         "tools:\n"
@@ -243,6 +243,10 @@ def render_hook_reviewer_guard() -> str:
     return render.load("hooks/reviewer_guard.py")
 
 
+def render_hook_agy_model() -> str:
+    return render.load("hooks/agy_model_hook.py")
+
+
 def render_opencode_plugin() -> str:
     return render.load("hooks/opencode_plugin.js")
 
@@ -268,7 +272,17 @@ def render_agy_hooks_json() -> str:
                             "timeout": 15,
                         }
                     ],
-                }
+                },
+                {
+                    "matcher": "invoke_subagent",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "python3 ./hooks/agy_model_hook.py",
+                            "timeout": 15,
+                        }
+                    ],
+                },
             ],
             "Stop": [
                 {

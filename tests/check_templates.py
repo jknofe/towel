@@ -54,6 +54,7 @@ def rendered_artifacts():
         "render_hook_towel_repo_clean",
         "render_hook_notes_session",
         "render_hook_reviewer_guard",
+        "render_hook_agy_model",
         "render_notes_stub",
     ):
         out.append((fn, getattr(content, fn)()))
@@ -98,6 +99,7 @@ def check_python():
         "render_hook_towel_repo_clean",
         "render_hook_notes_session",
         "render_hook_reviewer_guard",
+        "render_hook_agy_model",
     ):
         try:
             ast.parse(getattr(content, fn)())

@@ -176,17 +176,21 @@ def extract_generated(root: Path):
 
 
 def render_towel_json(root: Path, name: str, harness: str,
-                      desc: str = "") -> str:
+                      desc: str = "", models: dict = None) -> str:
     files = sorted({str(p.relative_to(root)) for p in _framework_paths}
                    | {TOWEL_JSON})
-    return json.dumps({
+    data = {
         "framework_version": FRAMEWORK_VERSION,
         "harness": harness,
         "project": name,
         "description": desc,
         "generated": TODAY,
         "framework_files": files,
-    }, indent=2) + "\n"
+    }
+    if harness == "agy":
+        data["models"] = dict(models if models is not None
+                              else DEFAULT_MODELS["agy"])
+    return json.dumps(data, indent=2) + "\n"
 
 
 def read_stamp(root: Path):
@@ -417,6 +421,8 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
               content.render_hook_notes_session(), force, created, skipped)
         write(agy / "hooks" / "reviewer_guard.py",
               content.render_hook_reviewer_guard(), force, created, skipped)
+        write(agy / "hooks" / "agy_model_hook.py",
+              content.render_hook_agy_model(), force, created, skipped)
         write(agy / "hooks" / "reviewer-hooks.json",
               content.render_agy_reviewer_hooks_json(), force, created, skipped)
         write(agy / "hooks" / "worker-hooks.json",
@@ -474,9 +480,17 @@ def scaffold(root: Path, name: str, desc: str, harness: str,
         backup = Path(UPGRADE_BACKUP_DIR) / old_ver
         retired = retire_dropped_files(root, upgrade_from, root / backup)
 
-    # Version stamp last.
+    # Version stamp last. Preserve user-configured AGY subagent models on re-init.
+    existing_stamp = read_stamp(root)
+    agy_models = None
+    if harness == "agy":
+        if (existing_stamp and existing_stamp.get("harness") == "agy"
+                and isinstance(existing_stamp.get("models"), dict)):
+            agy_models = existing_stamp["models"]
+        else:
+            agy_models = dict(DEFAULT_MODELS["agy"])
     write(root / TOWEL_JSON,
-          render_towel_json(root, name, harness, desc),
+          render_towel_json(root, name, harness, desc, models=agy_models),
           force, created, skipped)
 
     ensure_gitignore(root)

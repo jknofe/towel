@@ -85,10 +85,37 @@ AGENT_FILES = {
     },
 }
 
-# Default models written into fresh agent files (OpenCode/Claude omit `model:`
-# so free session-level model switching works out of the box).
+# Default models:
+# - AGY stores explicit `invoke_subagent` Model values in `.towel/towel.json`
+#   (enforced by `.agents/hooks/agy_model_hook.py`) because `.agents/agents/*.md`
+#   frontmatter only accepts coarse tiers (`pro` resolves to Helium in AGY 1.6.7).
+# - OpenCode/Claude omit `model:` so free session-level switching works out of the box.
 DEFAULT_MODELS = {
-    "agy": {"worker": "flash", "reviewer": "pro"},
+    "agy": {
+        "worker": "Gemini Helium (High)",
+        "reviewer": "Gemini Neon (High)",
+    },
     "opencode": {},
     "claude": {},
 }
+
+AGY_SUBAGENT_MODELS = [
+    "Gemini Neon (High)",
+    "Gemini Neon (XHigh)",
+    "Gemini Neon (Medium)",
+    "Gemini Neon (Low)",
+    "Gemini Carbon (High)",
+    "Gemini Carbon (Medium)",
+    "Gemini Carbon (Low)",
+    "Gemini Helium (High)",
+    "Gemini Helium (XHigh)",
+    "Gemini Helium (Medium)",
+    "Gemini Helium (Low)",
+    "Gemini Hydrogen (High)",
+    "Orchestrator (Neon)",
+    "Orchestrator (Carbon)",
+    "pro",
+    "flash",
+    "flash_lite",
+    "inherit",
+]

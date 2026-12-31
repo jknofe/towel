@@ -26,8 +26,8 @@ Just like a hitchhiker's towel, it is small, light, has almost no moving parts, 
 | Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
 | Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
 | Clean `.towel/` guard | `.agents/hooks.json` (`Stop`) | `.opencode/plugins/towel.js` (`experimental.idle`) | `.claude/settings.json` (`Stop`) |
-| `worker` subagent | `.agents/agents/worker.md` (`flash`, `worker-hooks.json`) | `.opencode/agents/worker.md` (free/inherited) | `.claude/agents/worker.md` (free/inherited) |
-| `reviewer` subagent | `.agents/agents/reviewer.md` (`pro`, `reviewer-hooks.json`) | `.opencode/agents/reviewer.md` (read-only permissions) | `.claude/agents/reviewer.md` (read-only hook) |
+| `worker` subagent | `.agents/agents/worker.md` (`Gemini Helium (High)` via `agy_model_hook.py`) | `.opencode/agents/worker.md` (free/inherited) | `.claude/agents/worker.md` (free/inherited) |
+| `reviewer` subagent | `.agents/agents/reviewer.md` (`Gemini Neon (High)` via `agy_model_hook.py`) | `.opencode/agents/reviewer.md` (read-only permissions) | `.claude/agents/reviewer.md` (read-only hook) |
 
 GitHub Copilot was dropped in v20.0. On `agy`, select the built-in `Orchestrator` model for routine plan/execute splitting inside your main session; use `worker` for noisy context isolation and `/review` for independent verification.
 
@@ -74,7 +74,7 @@ towel --models --worker google/gemini-2.5-flash --reviewer anthropic/claude-opus
 towel --models --worker inherit --reviewer inherit
 ```
 
-On AGY, defaults are `worker: flash` and `reviewer: pro`. All `model:` choices (and omitted state) are preserved across `towel -y` upgrades.
+On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neon (High)"`, stored in `.towel/towel.json` and enforced deterministically by `.agents/hooks/agy_model_hook.py` via `PreToolUse` `overwrite` (because AGY custom agent frontmatter rejects explicit model IDs and resolves `model: pro` to Helium). All model choices (and omitted state) are preserved across `towel -y` upgrades.
 
 ## Deterministic tools and hooks
 
@@ -83,7 +83,8 @@ On AGY, defaults are `worker: flash` and `reviewer: pro`. All `model:` choices (
 - **`git_guard.py`** — blocks `git merge` on the default branch, `git push` targeting it, `gh pr merge`, and any commit carrying a `Co-Authored-By` trailer.
 - **`towel_repo_clean.py`** — blocks ending a turn while `.towel/` has uncommitted changes (and heals a missing `.towel/.git`).
 - **`notes_session.py`** — injects `.towel/notes.md` (and up to 3 freshness flags) at session start on AGY and Claude Code.
-- **`reviewer_guard.py`** — enforces the read-only shell allowlist in `reviewer` and prevents `worker` from spawning any subagent other than `reviewer` (with no model override).
+- **`reviewer_guard.py`** — enforces the read-only shell allowlist in `reviewer` and prevents `worker` from spawning any subagent other than `reviewer` (or downgrading its configured model).
+- **`agy_model_hook.py`** (AGY only) — rewrites `invoke_subagent`'s `Model` argument from `.towel/towel.json` so `reviewer` and `worker` always run on their exact configured models even inside `Orchestrator`.
 
 All four Python hooks are dual-protocol: strict camelCase protojson with exit `0` on AGY, and snake_case / exit `2` on Claude Code and OpenCode.
 

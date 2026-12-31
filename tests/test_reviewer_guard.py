@@ -176,12 +176,35 @@ def main():
     r = call_agy("invoke_subagent", {"TypeName": "reviewer", "Prompt": "check"})
     check(r.returncode == 0 and json.loads(r.stdout) == {},
           "agy worker spawning reviewer passes")
-    for bad in ({"TypeName": "worker"}, {"TypeName": "self"}, {},
-                {"TypeName": "reviewer", "Model": "flash"}):
-        r = call_agy("invoke_subagent", bad)
-        data = json.loads(r.stdout)
-        check(r.returncode == 0 and data.get("decision") == "deny",
-              f"agy worker blocked: {bad}: {r.stdout!r}")
+    # Matching configured reviewer model passes; mismatched model is denied.
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        (tdir / ".towel").mkdir()
+        (tdir / ".towel/towel.json").write_text(json.dumps({
+            "harness": "agy",
+            "models": {"worker": "Gemini Helium (High)",
+                       "reviewer": "Gemini Neon (High)"},
+        }))
+        r = run(json.dumps({
+            "hookEventName": "PreToolUse",
+            "cwd": str(tdir),
+            "toolCall": {"name": "invoke_subagent",
+                         "args": {"TypeName": "reviewer",
+                                  "Model": "Gemini Neon (High)"}},
+        }))
+        check(r.returncode == 0 and json.loads(r.stdout) == {},
+              f"agy matching configured reviewer model passes: {r.stdout!r}")
+        for bad in ({"TypeName": "worker"}, {"TypeName": "self"}, {},
+                    {"TypeName": "reviewer", "Model": "flash"}):
+            r = run(json.dumps({
+                "hookEventName": "PreToolUse",
+                "cwd": str(tdir),
+                "toolCall": {"name": "invoke_subagent", "args": bad},
+            }))
+            data = json.loads(r.stdout)
+            check(r.returncode == 0 and data.get("decision") == "deny",
+                  f"agy worker blocked: {bad}: {r.stdout!r}")
 
     if FAILS:
         for f in FAILS:

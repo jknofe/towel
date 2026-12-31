@@ -66,20 +66,30 @@ def main():
     check(current(oc / ".opencode/agents/reviewer.md") == "",
           "clear removes reviewer model: on opencode")
 
-    # AGY: defaults flash/pro, accepts inherit and custom, preserves on re-init.
+    # AGY: stores explicit invoke_subagent models in .towel/towel.json (never agent frontmatter).
     agy = Path(tempfile.mkdtemp())
     subprocess.run(["git", "init", "-q"], cwd=agy, check=True)
     run_towel(agy, "--name", "p", "--desc", "d", "--harness", "agy", "-y")
-    check(current(agy / ".agents/agents/worker.md") == "flash", "agy default worker flash")
-    check(current(agy / ".agents/agents/reviewer.md") == "pro", "agy default reviewer pro")
-    run_towel(agy, "--models", "--worker", "inherit")
-    check(current(agy / ".agents/agents/worker.md") == "inherit",
-          "agy inherit writes model: inherit")
+    from agentgen.models import current_agy_models
+    check(current(agy / ".agents/agents/worker.md") == "",
+          "agy worker.md omits model:")
+    check(current(agy / ".agents/agents/reviewer.md") == "",
+          "agy reviewer.md omits model:")
+    check(current_agy_models(agy) == {"worker": "Gemini Helium (High)",
+                                      "reviewer": "Gemini Neon (High)"},
+          f"agy default models: {current_agy_models(agy)}")
+    run_towel(agy, "--models", "--worker", "inherit",
+              "--reviewer", "Gemini Carbon (High)")
+    check(current_agy_models(agy) == {"worker": "inherit",
+                                      "reviewer": "Gemini Carbon (High)"},
+          f"agy updated models: {current_agy_models(agy)}")
     run_towel(agy, "--name", "p", "--desc", "d", "--harness", "agy", "-y")
-    check(current(agy / ".agents/agents/worker.md") == "inherit",
-          "agy model: inherit preserved on re-init")
+    check(current_agy_models(agy) == {"worker": "inherit",
+                                      "reviewer": "Gemini Carbon (High)"},
+          "agy models preserved on re-init")
     r = run_towel(agy, "--models", "--list")
-    check("flash" in r.stdout and "pro" in r.stdout, r.stdout)
+    check("Gemini Neon (High)" in r.stdout and "Gemini Carbon (High)" in r.stdout,
+          r.stdout)
 
     # Claude: omits by default, accepts aliases, clears cleanly.
     cc = Path(tempfile.mkdtemp())

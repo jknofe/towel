@@ -55,6 +55,7 @@ def main():
         ".agents/hooks/towel_repo_clean.py",
         ".agents/hooks/notes_session.py",
         ".agents/hooks/reviewer_guard.py",
+        ".agents/hooks/agy_model_hook.py",
         ".agents/hooks/reviewer-hooks.json",
         ".agents/hooks/worker-hooks.json",
         ".agents/agents/reviewer.md",
@@ -77,15 +78,16 @@ def main():
         for forbidden in ("disable-model-invocation", "effort:", "allowed-tools:"):
             check(forbidden not in fm, f"{sk} lacks Claude key {forbidden}")
 
-    # Agent frontmatter: exact AGY tools, model tiers, relative hooks path.
-    for agent, model, required_tools in (
-        ("reviewer", "pro", {"read_file", "run_command", "send_message"}),
-        ("worker", "flash", VALID_AGY_TOOLS),
+    # Agent frontmatter: exact AGY tools, NO `model:` line (pinned by hook), relative hooks path.
+    for agent, required_tools in (
+        ("reviewer", {"read_file", "run_command", "send_message"}),
+        ("worker", VALID_AGY_TOOLS),
     ):
         ap = root / f".agents/agents/{agent}.md"
         fm = frontmatter(ap.read_text())
         check(f"name: {agent}" in fm, f"{agent}: name")
-        check(f"model: {model}" in fm, f"{agent}: default model {model}")
+        check("model:" not in fm,
+              f"{agent}: omits model: so agy_model_hook.py controls Model")
         check("subagent: true" in fm and "mainAgent: false" in fm,
               f"{agent}: subagent true, mainAgent false")
         tools = set(re.findall(r"^\s*-\s*([a-z_]+)\s*$", fm.split("tools:")[1].split("hooks:")[0], re.M))
@@ -115,16 +117,54 @@ def main():
     for h in towel_hooks["SessionStart"] + towel_hooks["Stop"]:
         script = (hooks_path.parent / h["command"].split()[-1]).resolve()
         check(script.is_file(), f"workspace hook script exists: {script}")
+    matchers = {g["matcher"] for g in towel_hooks["PreToolUse"]}
+    check(matchers == {"run_command", "invoke_subagent"},
+          f"PreToolUse matchers: {matchers}")
     for group in towel_hooks["PreToolUse"]:
-        check(group["matcher"] == "run_command", "PreToolUse matcher is run_command")
         for h in group["hooks"]:
             script = (hooks_path.parent / h["command"].split()[-1]).resolve()
             check(script.is_file(), f"PreToolUse script exists: {script}")
 
-    # Stamp records harness=agy and version=20.0.
+    # Direct test of agy_model_hook.py overwrite contract.
+    model_hook = root / ".agents/hooks/agy_model_hook.py"
+    def invoke_hook(role, requested=None):
+        args = {"TypeName": role, "Prompt": "x"}
+        if requested:
+            args["Model"] = requested
+        res = subprocess.run(
+            [sys.executable, str(model_hook)],
+            input=json.dumps({
+                "hookEventName": "PreToolUse",
+                "cwd": str(root),
+                "toolCall": {"name": "invoke_subagent", "args": args},
+            }),
+            capture_output=True, text=True,
+        )
+        return res.returncode, json.loads(res.stdout)
+
+    rc, out = invoke_hook("reviewer")
+    check(rc == 0 and out == {"decision": "allow",
+                              "overwrite": {"Model": "Gemini Neon (High)"}},
+          f"reviewer model hook: {rc} {out}")
+    rc, out = invoke_hook("worker", "pro")
+    check(rc == 0 and out == {"decision": "allow",
+                              "overwrite": {"Model": "Gemini Helium (High)"}},
+          f"worker model hook: {rc} {out}")
+    rc, out = invoke_hook("research")
+    check(rc == 0 and out == {}, f"builtin research untouched: {rc} {out}")
+
+    # Stamp records harness=agy, version=20.0, and default models dict.
     stamp = json.loads((root / ".towel/towel.json").read_text())
-    check(stamp["harness"] == "agy" and stamp["framework_version"] == "20.0",
+    check(stamp["harness"] == "agy" and stamp["framework_version"] == "20.0"
+          and stamp["models"] == {"worker": "Gemini Helium (High)",
+                                  "reviewer": "Gemini Neon (High)"},
           f"stamp: {stamp}")
+
+    # When a role is set to inherit, agy_model_hook.py returns {}.
+    stamp["models"]["reviewer"] = "inherit"
+    (root / ".towel/towel.json").write_text(json.dumps(stamp, indent=2) + "\n")
+    rc, out = invoke_hook("reviewer")
+    check(rc == 0 and out == {}, f"inherit passes through: {rc} {out}")
 
     if FAILS:
         for m in FAILS:
