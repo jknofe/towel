@@ -60,8 +60,9 @@ def main():
         ".agents/hooks/worker-hooks.json",
         ".agents/agents/reviewer.md",
         ".agents/agents/worker.md",
-        ".agents/skills/explore/SKILL.md",
-        ".agents/skills/review/SKILL.md",
+        ".agents/skills/towel/SKILL.md",
+        ".agents/skills/towel-explore/SKILL.md",
+        ".agents/skills/towel-review/SKILL.md",
     ]
     for rel in expected:
         check((root / rel).is_file(), f"missing {rel}")
@@ -71,7 +72,7 @@ def main():
     check(not (root / ".opencode").exists(), "agy emits no .opencode/")
 
     # Skills have valid lowercase hyphenated name + description only.
-    for sk in ("explore", "review"):
+    for sk in ("towel", "towel-explore", "towel-review"):
         fm = frontmatter((root / f".agents/skills/{sk}/SKILL.md").read_text())
         check(f"name: {sk}" in fm, f"{sk} skill has name")
         check("description:" in fm, f"{sk} skill has description")
@@ -153,11 +154,12 @@ def main():
     rc, out = invoke_hook("research")
     check(rc == 0 and out == {}, f"builtin research untouched: {rc} {out}")
 
-    # Stamp records harness=agy, version=20.0, and default models dict.
+    # Stamp records harness=agy, version=20.0, towel_home, and default models dict.
     stamp = json.loads((root / ".towel/towel.json").read_text())
     check(stamp["harness"] == "agy" and stamp["framework_version"] == "20.0"
           and stamp["models"] == {"worker": "Gemini Helium (High)",
-                                  "reviewer": "Gemini Neon (High)"},
+                                  "reviewer": "Gemini Neon (High)"}
+          and (Path(stamp["towel_home"]) / "towel.py").is_file(),
           f"stamp: {stamp}")
 
     # When a role is set to inherit, agy_model_hook.py returns {}.

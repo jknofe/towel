@@ -9,9 +9,9 @@ Scaffolds a tiny project layer for Antigravity (agy), OpenCode (opencode), or
 Claude Code (claude):
   AGENTS.md                     concise requirements-only instructions
   .towel/notes.md               private nested git repo for cross-session memory
-  .towel/tools/probe.py         build/test/lint/doc detector for /explore
+  .towel/tools/probe.py         build/test/lint/doc detector for /towel-explore
   .towel/tools/notes_check.py   hub size, path, leaf, and --session checker
-  <harness>/                    /explore, /review, worker, reviewer, hooks
+  <harness>/                    /towel, /towel-explore, /towel-review, agents, hooks
 
 Re-running `towel -y` upgrades an existing scaffold cleanly: migrates legacy
 `.ai/` to `.towel/` preserving full git history, keeps hand-filled notes,

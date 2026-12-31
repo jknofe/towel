@@ -19,7 +19,7 @@ def render_agents_md(project_name: str, description: str = "",
                      generated_body: str = None) -> str:
     if generated_body is None:
         seed = f"{description}\n" if description else ""
-        generated_body = (f"{seed}<!-- Populated by /explore. "
+        generated_body = (f"{seed}<!-- Populated by /towel-explore. "
                           "Do not edit by hand. -->")
     hook_note = render.load(f"instructions/fragments/{harness}/hook-note.md")
     return render.fill(

@@ -8,7 +8,7 @@
 Modern harnesses already ship planning modes, compaction, sandboxes, and orchestration models. **Towel** stays out of their way and packs only the four things you still want in every repo:
 
 1. **Cross-session project memory (`.towel/notes.md`)** in a private, gitignored nested git repo (`.towel/.git`), auto-loaded at session start and checked by `.towel/tools/notes_check.py`.
-2. **A fresh-context, read-only `reviewer` subagent** (plus `/review`) that judges diffs against goals, covering tests, and `.towel/notes.md` gotchas, returning `BLOCKING:` / `NOTE:` items and `VERDICT: PASS|FIX`.
+2. **A fresh-context, read-only `reviewer` subagent** (plus `/towel-review`) that judges diffs against goals, covering tests, and `.towel/notes.md` gotchas, returning `BLOCKING:` / `NOTE:` items and `VERDICT: PASS|FIX`.
 3. **A lean `worker` subagent** for context-heavy work (CI logs, wide searches, investigations) and bounded multi-step briefs, keeping your main session small.
 4. **Deterministic safety hooks** blocking pushes/merges to the default branch, `Co-Authored-By` trailers, and turn ends with uncommitted `.towel/` edits.
 
@@ -21,7 +21,7 @@ Just like a hitchhiker's towel, it is small, light, has almost no moving parts, 
 | Component | `agy` | `opencode` | `claude` |
 |---|---|---|---|
 | Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
-| Commands | `.agents/skills/{explore,review}/SKILL.md` | `.opencode/commands/{explore,review}.md` | `.claude/skills/{explore,review}/SKILL.md` |
+| Commands | `.agents/skills/{towel,towel-explore,towel-review}/SKILL.md` | `.opencode/commands/{towel,towel-explore,towel-review}.md` | `.claude/skills/{towel,towel-explore,towel-review}/SKILL.md` |
 | Auto-load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`) |
 | Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
 | Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
@@ -29,7 +29,7 @@ Just like a hitchhiker's towel, it is small, light, has almost no moving parts, 
 | `worker` subagent | `.agents/agents/worker.md` (`Gemini Helium (High)` via `agy_model_hook.py`) | `.opencode/agents/worker.md` (free/inherited) | `.claude/agents/worker.md` (free/inherited) |
 | `reviewer` subagent | `.agents/agents/reviewer.md` (`Gemini Neon (High)` via `agy_model_hook.py`) | `.opencode/agents/reviewer.md` (read-only permissions) | `.claude/agents/reviewer.md` (read-only hook) |
 
-GitHub Copilot was dropped in v20.0. On `agy`, select the built-in `Orchestrator` model for routine plan/execute splitting inside your main session; use `worker` for noisy context isolation and `/review` for independent verification.
+GitHub Copilot was dropped in v20.0. On `agy`, select the built-in `Orchestrator` model for routine plan/execute splitting inside your main session; use `worker` for noisy context isolation and `/towel-review` for independent verification.
 
 ## Install
 
@@ -55,8 +55,11 @@ towel --harness claude -y
 
 ### Commands inside your agent
 
-- **`/explore [focus]`** — runs `.towel/tools/probe.py`, asks what the code cannot tell it (exact check commands, required/forbidden tools, unwritten rules, domain terms), and writes the requirements block in `AGENTS.md` plus `.towel/notes.md`.
-- **`/review [focus]`** — spawns the fresh-context, read-only `reviewer` subagent on the current diff with your stated goal and check outputs, then fixes any `BLOCKING:` items until `VERDICT: PASS`.
+All commands use the `towel-` prefix so they never clash with built-in slash commands (such as Claude Code's `/review` alias for `/code-review`):
+
+- **`/towel [models|upgrade|switch <harness>|notes]`** — lightweight CLI guide so the agent can check/change models, upgrade or migrate `.ai/` -> `.towel/`, switch harnesses, and run `notes_check.py`.
+- **`/towel-explore [focus]`** — runs `.towel/tools/probe.py`, asks what the code cannot tell it (exact check commands, required/forbidden tools, unwritten rules, domain terms), and writes the requirements block in `AGENTS.md` plus `.towel/notes.md`.
+- **`/towel-review [focus]`** — spawns the fresh-context, read-only `reviewer` subagent on the current diff with your stated goal and check outputs, then fixes any `BLOCKING:` items until `VERDICT: PASS`.
 
 ### Free model selection (`towel --models`)
 
@@ -78,7 +81,7 @@ On AGY, defaults are `worker: "Gemini Helium (High)"` and `reviewer: "Gemini Neo
 
 ## Deterministic tools and hooks
 
-- **`.towel/tools/probe.py`** — detects build/test/lint commands, manifests, and existing docs for `/explore`.
+- **`.towel/tools/probe.py`** — detects build/test/lint commands, manifests, and existing docs for `/towel-explore`.
 - **`.towel/tools/notes_check.py`** — checks `.towel/notes.md` size cap (100 lines / 8,000 bytes), dead cited repo paths, missing leaf links, and unlinked leaves under `.towel/notes/`. Pass `--session` for `SessionStart` injection or `--link` for Claude Code `.claude/rules/towel-notes-*.md` symlinks.
 - **`git_guard.py`** — blocks `git merge` on the default branch, `git push` targeting it, `gh pr merge`, and any commit carrying a `Co-Authored-By` trailer.
 - **`towel_repo_clean.py`** — blocks ending a turn while `.towel/` has uncommitted changes (and heals a missing `.towel/.git`).

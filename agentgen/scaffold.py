@@ -185,6 +185,7 @@ def render_towel_json(root: Path, name: str, harness: str,
         "project": name,
         "description": desc,
         "generated": TODAY,
+        "towel_home": str(Path(__file__).resolve().parent.parent),
         "framework_files": files,
     }
     if harness == "agy":

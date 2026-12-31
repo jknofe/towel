@@ -5,7 +5,7 @@ terms, unwritten rules, operational runbooks (validation loops, CI
 quirks, merge-order rules), and pointers to related repos/paths this
 project depends on. Write short entries and replace superseded ones.
 Build/test/lint commands and project rules live in the AGENTS.md
-project-requirements section (/explore writes it). Do not duplicate
+project-requirements section (/towel-explore writes it). Do not duplicate
 them here.
 The test for what belongs in this file: the repository cannot state it
 itself. A summary of code you just read fails that test and is not

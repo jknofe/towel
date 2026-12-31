@@ -3,8 +3,8 @@
 **State: 2026-12-31, v20.0 (`towel`).** Renamed from `llm-agent-framework`
 to **`towel`** (`.ai/` -> `.towel/`, `init-agent` -> `towel`). v20.0 keeps
 what real usage across 10 repositories proved valuable (durable cross-session
-notes in `.towel/notes.md`, fresh-context read-only `reviewer` + `/review`,
-context-isolating `worker`, and deterministic git/notes hooks) on the three
+notes in `.towel/notes.md`, fresh-context read-only `reviewer` + `/towel-review`,
+context-isolating `worker`, `/towel`, `/towel-explore`, and deterministic git/notes hooks) on the three
 harnesses with full native hook and subagent parity (**Antigravity `agy`**,
 **OpenCode**, **Claude Code**). Dropped: GitHub Copilot, the `/task` state
 machine and `tasks.py`, `/framework-update` and `updater`, `/framework-models`

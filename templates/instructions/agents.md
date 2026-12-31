@@ -15,8 +15,8 @@ no unrequested option, abstraction or dependency; fix broken callers and add
 tests per rule 2.
 
 ## Quality gate
-For non-trivial changes (~30+ lines or logic edits), run `/review` (or have
-`worker` invoke `reviewer`) before committing or opening a PR. Fix every
+For non-trivial changes (~30+ lines or logic edits), run `/towel-review` (or
+have `worker` invoke `reviewer`) before committing or opening a PR. Fix every
 `BLOCKING:` item and re-review until `VERDICT: PASS`; record `NOTE:` items
 without expanding scope.
 
@@ -50,8 +50,9 @@ editing outside this repo). End every run with `Blocked on me`, `Changed`,
 ## Workflows
 | Command | What it does |
 |---|---|
-| `/explore` | Ask what the code cannot tell you; record commands and rules below. |
-| `/review` | Fresh-context read-only review of the current diff. |
+| `/towel` | Manage setup, subagent models, upgrades, harness switches, and notes checks. |
+| `/towel-explore` | Ask what the code cannot tell you; record commands and rules below. |
+| `/towel-review` | Fresh-context read-only review of the current diff. |
 
 ## Project requirements
 
