@@ -1,4 +1,6 @@
-# towel
+<h1 align="center">
+  <img src="docs/towel-banner.svg" alt="towel" width="840">
+</h1>
 
 A single-dev, local-only framework for coding agents in Antigravity (`agy`), OpenCode (`opencode`), and Claude Code (`claude`).
 
