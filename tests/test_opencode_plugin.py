@@ -55,6 +55,8 @@ const root = {repr(str(root))}
 const hooks = {{}}
 const synth = []
 const compacted = []
+const entries = new Map()
+const opCounts = {{ put: 0, remove: 0 }}
 let messages = []
 const sessions = {{
   root: {{ id: "root", location: {{ directory: root }} }},
@@ -71,6 +73,12 @@ const ctx = {{
     synthetic: async (msg) => {{ synth.push(msg) }},
     context: async () => messages,
     compact: async ({{ sessionID }}) => {{ compacted.push(sessionID) }},
+    instructions: {{
+      entry: {{
+        put: async ({{ sessionID, key, value }}) => {{ opCounts.put++; entries.set(sessionID + ":" + key, value) }},
+        remove: async ({{ sessionID, key }}) => {{ opCounts.remove++; entries.delete(sessionID + ":" + key) }},
+      }},
+    }},
   }},
 }}
 await plugin.setup(ctx)
@@ -90,6 +98,10 @@ const evRoot = {{ sessionID: "root", system: [] }}
 await hooks["compaction"](evRoot)
 if (evRoot.system.length !== 1 || !evRoot.system[0].text.includes("opencode session export root"))
   throw new Error("root compaction prompt missing recovery line")
+if (entries.has("other:towel-recovery"))
+  throw new Error("foreign session got towel-recovery entry")
+if (!entries.get("root:towel-recovery")?.includes("opencode session export root"))
+  throw new Error("root compaction missing deterministic towel-recovery entry")
 
 // dirty .towel blocks compact and fires synthetic once.
 messages = [{{ id: "m1", type: "assistant", tokens: {{ input: 160000 }} }}]
@@ -111,11 +123,65 @@ await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
 if (compacted.length !== 1)
   throw new Error("same assistant message compacted twice")
 
-// below 150k does not compact.
+// 100k-149k puts towel-context once (root only), clears on <100k, re-adds on re-cross, clears on compaction.
+messages = [{{ id: "m_warn", type: "assistant", tokens: {{ input: 120000 }} }}]
+const putBefore = opCounts.put
+await hooks["experimental.idle"]({{ sessionID: "other", background: [] }})
+await hooks["experimental.idle"]({{ sessionID: "child", background: [] }})
+if (opCounts.put !== putBefore || entries.has("other:towel-context") || entries.has("child:towel-context"))
+  throw new Error("foreign or child session got towel-context hint at 120k")
+await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+if (compacted.length !== 1)
+  throw new Error("120k idle must not compact")
+if (!entries.get("root:towel-context")?.includes(">=100k") || opCounts.put !== putBefore + 1)
+  throw new Error("120k idle missing towel-context hint")
+await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+if (opCounts.put !== putBefore + 1)
+  throw new Error("repeated 120k idle called put twice")
 messages = [{{ id: "m2", type: "assistant", tokens: {{ input: 50000 }} }}]
 await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
 if (compacted.length !== 1)
   throw new Error("below 150k compacted")
+if (entries.has("root:towel-context"))
+  throw new Error("below 100k did not remove towel-context hint")
+// Re-cross 120k, then compact: compaction must clear stale towel-context.
+messages = [{{ id: "m_warn2", type: "assistant", tokens: {{ input: 125000 }} }}]
+await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+if (!entries.get("root:towel-context")?.includes(">=100k"))
+  throw new Error("re-crossing 120k did not re-add towel-context hint")
+await hooks["compaction"]({{ sessionID: "root", system: [] }})
+if (entries.has("root:towel-context"))
+  throw new Error("compaction did not clear stale towel-context hint")
+// Transient put failure must not mark session as warned.
+const savedEntry = ctx.session.instructions.entry
+ctx.session.instructions.entry = {{
+  put: async () => {{ throw new Error("boom") }},
+  remove: async () => {{ throw new Error("boom") }},
+}}
+await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+ctx.session.instructions.entry = savedEntry
+await hooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+if (!entries.get("root:towel-context")?.includes(">=100k"))
+  throw new Error("failed put blocked retry of towel-context hint")
+// Missing instructions API falls back cleanly without throwing.
+const noEntryHooks = {{}}
+const noEntryComp = []
+await plugin.setup({{
+  location: {{ directory: root }},
+  tool: {{ hook: async (n, fn) => {{ noEntryHooks[n] = fn }} }},
+  session: {{
+    hook: async (n, fn) => {{ noEntryHooks[n] = fn }},
+    get: async ({{ sessionID }}) => sessions[sessionID],
+    list: async () => ({{ data: [] }}),
+    synthetic: async () => {{}},
+    context: async () => [{{ id: "m_big", type: "assistant", tokens: {{ input: 160000 }} }}],
+    compact: async ({{ sessionID }}) => {{ noEntryComp.push(sessionID) }},
+  }},
+}})
+await noEntryHooks["compaction"]({{ sessionID: "root", system: [] }})
+await noEntryHooks["experimental.idle"]({{ sessionID: "root", background: [] }})
+if (noEntryComp.length !== 1)
+  throw new Error("missing instructions API blocked compaction")
 
 console.log("PLUGIN_OK")
 """, encoding="utf-8")

@@ -11,11 +11,11 @@ no unrequested option, abstraction or dependency; fix broken callers and add
 tests per rule 2.
 
 ## Quality gate
-For non-trivial changes (~30+ lines or logic edits), run `/towel-review` (or
-have `worker` invoke `reviewer`) before committing or opening a PR. Start a
-fresh `reviewer` session per distinct change (reuse only to re-review fixes).
-Fix every `BLOCKING:` item and re-review until `VERDICT: PASS`; record
-`NOTE:` items without expanding scope.
+For behavior, security, or logic changes (~30+ lines), run `/towel-review`
+(prefer `worker` invoking `reviewer`; skip trivial styling, copy, or config
+tweaks) before committing. Start a fresh `reviewer` session per change (reuse
+only for fixes). Fix every `BLOCKING:` item until `VERDICT: PASS`; record
+`NOTE:` items.
 
 ## Execution
 Keep going when no input is needed; put status notes beside the next action.

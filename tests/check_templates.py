@@ -189,7 +189,7 @@ def check_right_sizing():
         else:
             if "native planner" in text or "orchestrator" in text:
                 fail("right_sizing", f"{harness} should not contain native planner/orchestrator")
-            if "3+ files" not in text or "web/doc fetches" not in text:
+            if "edit-test-fix loop" not in text or "web/doc fetches" not in text:
                 fail("right_sizing", f"{harness} missing concrete worker delegation triggers")
         if "fresh `reviewer` session" not in text:
             fail("right_sizing", f"{harness} missing fresh reviewer session guidance")
