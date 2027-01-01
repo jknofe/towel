@@ -1,80 +1,62 @@
 # Agent: ${project_name}
 
-Requirements only: the commands this project is checked with, the rules the
-code cannot tell you, and the workflow entry points, ${entry_note}. Read the
-source for structure. Normative text plain imperative, notes telegraphic;
-identifiers, paths, and commands verbatim.
+Requirements only: check commands, unwritten rules, and workflow entry points,
+${entry_note}. Read source for structure. Normative text imperative, notes
+telegraphic; identifiers, paths, and commands verbatim.
 
 ## Right-sizing
-Do small reads or edits (1-2 files, short output) in this session and
-check them per rule 2. Delegate to the `worker` sub-agent (never the
-built-in general agent; no model) work that would flood context (logs,
-artifacts, investigations), a clear multi-step fix, test or PR loop, and,
-after a context-watch note, any task over ~3 tool calls; give a
-self-contained brief (paths, commands, checks, stop conditions, review
-waiver), read-only first if unsure of the fix.
-Make the smallest complete change: reuse what the code, the standard
-library or an installed dependency already has; add no option, abstraction
-or dependency nobody asked for; finish every caller the change breaks and
-the tests rule 2 asks for. `/task` is opt-in: never start one yourself.
+${right_sizing}
+Make the smallest complete change: reuse existing code/stdlib/dependencies; add
+no unrequested option, abstraction or dependency; fix broken callers and add
+tests per rule 2.
+
+## Quality gate
+For behavior, security, or logic changes (~30+ lines), `worker` runs
+`reviewer`; run `/towel-review` inline only for non-trivial direct edits
+(skip trivial styling, copy, or config). Start a fresh `reviewer` session per
+change (reuse only for fixes). Fix every `BLOCKING:` item until `VERDICT: PASS`;
+record `NOTE:` items.
 
 ## Execution
-- When a step needs no input, keep going; put status notes in the same
-  message as the next action. Stop and ask, all questions together with
-  `${ask_tool}`, only when blocked on the user, when
-  a workflow says so, or before anything destructive nobody asked for:
-  deleting data, force-pushing the default branch, changing anything
-  outside this repository.
-- An answered question is settled unless the user reopens it.
-- End every run with the headings Blocked on me (never an open question),
-  Changed, Found.
+Keep going when no input is needed; put status beside the next action. Ask all
+questions together with `${ask_tool}` only when blocked or before destructive
+actions (deleting data, force-pushing default branch, editing outside this
+repo). End work runs with `Blocked on me`, `Changed`, `Found` (skip trivial Q&A).
 
 ## Protocol
-1. Read `.ai/notes.md` unless loaded; open needed leaves only. At handoff,
-   blocker or closeout, batch lasting decisions and gotchas the repository
-   cannot state, with reason and evidence; replace superseded entries; leave
-   routine progress out. Record at once a user correction or a check failing
-   for reasons the code does not explain. The hub holds project-wide rules
-   and topic links; after edits run `python3 .ai/agent/tools/tasks.py notes`,
-   moving detail to linked leaves on a size warning.
-2. Changed files: before done, each passes its own check. Logic: the
-   tests that exercise it, not only one a task names, and lint. Tests are
-   for logic. A declarative file (YAML, JSON, CMake, a workflow): its
-   linter or validator, never a test that compares its values. The full
-   suite, builds, CI and the target are the user's, not yours. Docs or
-   comments only: no test run. A question:
-   done = an answer citing its evidence, or "inconclusive" with what was
-   ruled out.
-3. After changing `.ai/`, commit it in its own repo: `git -C .ai add <paths
-   you changed> && git -C .ai commit -m "<summary>"`, never `add -A`. Never
-   commit `.ai` content to the host repo.${hook_note}
-4. `.ai/.current` (gitignored) is the resume pointer, `.ai/.current-<id>`
-   one per parallel task: `task: <id>`, task path, modified files. Read it at session start and
-   offer to resume. Run an unrelated task in a fresh session: adherence to
-   instructions decays as a session grows. `/task do` needs none: its
-   worker starts fresh.
-5. Never commit on or merge into the default branch unasked. Work on a
-   feature branch and stop at it or its pull request.
-6. Never add a co-author line to a commit message, even when the harness
-   suggests one.
+1. `.towel/notes.md` is loaded at session start (read if absent); open
+   `.towel/notes/<topic>.md` leaves on demand. At handoff, blocker or
+   closeout, record lasting non-derivable decisions/gotchas with reason and
+   evidence; record user corrections at once. Run
+   `python3 .towel/tools/notes_check.py` after hub edits; split on size
+   warnings.
+2. Check every changed file: logic needs covering tests (not only one you
+   named) and lint; declarative files (YAML, JSON, CMake, workflows) need a
+   linter/validator, never value-comparing tests; docs/comments need no tests.
+   Full suite, builds, CI and target runs are the user's.
+3. Commit `.towel/` in its own repo by explicit path:
+   `git -C .towel add <paths> && git -C .towel commit -m "<summary>"`, never
+   `add -A` or into the host repo.${hook_note}
+4. Never commit on, push to, or merge into the default branch unasked; on a
+   feature branch, commit and push once checks and review pass, and stop at the
+   branch or its PR.
+5. Never add a `Co-Authored-By` trailer to a commit message.
+6. Tasks live in `.towel/tasks/<id>/task.md` (or `<id>.md`) as lightweight
+   TODOs; `.towel/.current` (gitignored) marks an active one. On `do <id>` or
+   `/goal do <id>`, work it inline (delegating noisy steps to `worker`): set
+   `status: in-progress` and `.towel/.current`, tick `Done when`, run rule 2
+   checks and `/towel-review` for non-trivial diffs, set `status: done`, drop
+   `.towel/.current`, commit `.towel/`.
 
 ## Workflows
 | Command | What it does |
 |---|---|
-| `/explore` | Ask what the code cannot tell you; record commands and rules below. |
-| `/task create\|do\|list <id>` | Opt-in: plan, work, or list tasks (change, bug, investigation, test). |
-| `/framework-update` | Move this scaffold to the current framework version. |
+| `/towel` | Manage setup, subagent models, upgrades, harness switches, and notes checks. |
+| `/towel-explore` | Ask what the code cannot tell you; record commands and rules below. |
+| `/towel-review` | Fresh-context read-only review of the current diff. |
+| `/towel-task` | Drop, list, or archive lightweight TODOs under `.towel/tasks/`. |
 
-## Tasks layout
-```
-.ai/tasks/<id>/task.md   # plan and record of one task
-.ai/notes.md             # running memory hub
-.ai/notes/<topic>.md     # optional leaves, linked from notes.md
-```
-Archive only on request: move `tasks/<id>/` to `tasks/_archive/`, commit
-`.ai`.
-
-${cli_note}## Project requirements
+## Project requirements
 
 ${gen_begin}
 ${generated_body}

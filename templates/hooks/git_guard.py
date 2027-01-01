@@ -9,14 +9,14 @@ Blocked, with the reason fed back to the agent:
 - a commit whose message carries a co-author line (`Co-Authored-By:`, or a
   `--trailer` adding one)
 
-One script for every harness. They share the Claude Code wire shape, so
-only names differ: the tool is `Bash` (Claude Code), `bash` (Copilot CLI),
-`runTerminalCommand` (VS Code) or `shell` (OpenCode, whose plugin passes the
-same payload), and its arguments arrive as `tool_input` or `toolArgs`. Any tool call carrying a string
-`command` is inspected. A block is exit 2 with the reason on stderr, which
-every harness honours, plus the same decision as stdout JSON in the shapes
-Copilot CLI and VS Code read. Everything else passes; the hook never blocks
-a command it cannot parse as one of the cases above.
+Dual-protocol for all three towel harnesses:
+- Antigravity (AGY): camelCase protojson (`toolCall.args.CommandLine`, `cwd`,
+  `workspacePaths`). Deny prints `{"decision": "deny", "reason": ...}` and
+  exits 0 (non-zero exits fail open in AGY workspace hooks). Allow prints `{}`
+  and exits 0.
+- Claude Code / OpenCode: snake_case payload (`tool_input.command`, `cwd`).
+  Deny prints `permissionDecision` / `hookSpecificOutput` JSON, prints the
+  reason to stderr, and exits 2.
 """
 import json
 import os
@@ -26,34 +26,80 @@ import subprocess
 import sys
 
 CO_AUTHOR = re.compile(r"co-authored-by", re.IGNORECASE)
+GIT_GLOBAL_VALUE_OPTS = {
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
+}
+IS_AGY = False
 
 
-def run(*args):
-    r = subprocess.run(["git", *args], capture_output=True, text=True)
+def run(*args, repo_dir=None, git_dir=None):
+    cmd = ["git"]
+    if repo_dir:
+        cmd += ["-C", repo_dir]
+    if git_dir:
+        cmd += ["--git-dir", git_dir]
+    cmd += list(args)
+    r = subprocess.run(cmd, capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def default_branches():
-    """The default branch under every name it answers to. Remote HEAD
-    first; without a remote, main/master when they exist locally."""
+def default_branches(repo_dir=None, git_dir=None):
+    """The default branch under every name it answers to."""
     names = set()
-    ref = run("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    ref = run("symbolic-ref", "--short", "refs/remotes/origin/HEAD",
+              repo_dir=repo_dir, git_dir=git_dir)
     if ref:
         names.add(ref.split("/", 1)[-1])
         names.add(ref)
     for cand in ("main", "master"):
-        if run("rev-parse", "--verify", "--quiet", f"refs/heads/{cand}"):
+        if run("rev-parse", "--verify", "--quiet", f"refs/heads/{cand}",
+               repo_dir=repo_dir, git_dir=git_dir):
             names.add(cand)
     return names
 
 
-def current_branch():
-    return run("rev-parse", "--abbrev-ref", "HEAD")
+def current_branch(repo_dir=None, git_dir=None):
+    return run("rev-parse", "--abbrev-ref", "HEAD",
+               repo_dir=repo_dir, git_dir=git_dir)
+
+
+def parse_git_cmd(tokens):
+    """Consume global git options; return (sub, args, rest, target_dir, git_dir)."""
+    i = 0
+    target_dir = None
+    git_dir = None
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            i += 1
+            break
+        if tok in GIT_GLOBAL_VALUE_OPTS:
+            if i + 1 < len(tokens):
+                val = tokens[i + 1]
+                if tok == "-C":
+                    target_dir = val if (target_dir is None or os.path.isabs(val)) else os.path.join(target_dir, val)
+                elif tok == "--git-dir":
+                    git_dir = val
+            i += 2
+            continue
+        if tok.startswith("--git-dir="):
+            git_dir = tok[len("--git-dir="):]
+            i += 1
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        break
+    if i >= len(tokens):
+        return None, [], [], target_dir, git_dir
+    sub = tokens[i]
+    rest = tokens[i + 1:]
+    sub_args = [a for a in rest if not a.startswith("-")]
+    return sub, sub_args, rest, target_dir, git_dir
 
 
 def segments(command):
-    """Split a shell line into simple commands on && || ; | so each git
-    call is judged on its own arguments."""
+    """Split a shell line into simple commands on && || ; |."""
     try:
         words = shlex.split(command)
     except ValueError:
@@ -72,11 +118,7 @@ def segments(command):
 
 
 def unwrap(seg):
-    """Strip a command proxy so the wrapped call is judged on its own:
-    `rtk gh ...`, `rtk proxy git ...`, and `rtk run "<line>"` (or
-    `rtk run -c "<line>"`), whose string is a shell line of its own. RTK's
-    hook rewrites commands to this form and its docs teach agents to type
-    it, so an unwrapped `rtk gh pr merge` would pass unseen."""
+    """Strip an `rtk` command proxy so the wrapped call is judged."""
     if not seg or seg[0] != "rtk":
         return [seg]
     rest = [w for w in seg[1:] if w not in ("--ultra-compact", "--skip-env")]
@@ -88,7 +130,16 @@ def unwrap(seg):
     return [rest]
 
 
+def allow():
+    if IS_AGY:
+        print("{}")
+    sys.exit(0)
+
+
 def block(reason):
+    if IS_AGY:
+        print(json.dumps({"decision": "deny", "reason": reason}))
+        sys.exit(0)
     print(json.dumps({
         "permissionDecision": "deny",
         "permissionDecisionReason": reason,
@@ -107,14 +158,29 @@ try:
 except Exception:
     sys.exit(0)
 
-tool_input = data.get("tool_input") or data.get("toolArgs") or {}
-command = tool_input.get("command") if isinstance(tool_input, dict) else None
-if not isinstance(command, str):
-    sys.exit(0)
-if "git" not in command and "gh" not in command:
+if not isinstance(data, dict):
     sys.exit(0)
 
+IS_AGY = "hookEventName" in data or "toolCall" in data
+
+if IS_AGY:
+    tool_call = data.get("toolCall") or {}
+    args_dict = tool_call.get("args") if isinstance(tool_call, dict) else None
+    command = args_dict.get("CommandLine") if isinstance(args_dict, dict) else None
+else:
+    tool_input = data.get("tool_input") or data.get("toolArgs") or {}
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+
+if not isinstance(command, str):
+    allow()
+if "git" not in command and "gh" not in command:
+    allow()
+
 cwd = data.get("cwd")
+if not (cwd and os.path.isdir(cwd)) and IS_AGY:
+    ws = data.get("workspacePaths")
+    if isinstance(ws, list) and ws and isinstance(ws[0], str) and os.path.isdir(ws[0]):
+        cwd = ws[0]
 if cwd and os.path.isdir(cwd):
     os.chdir(cwd)
 
@@ -125,7 +191,6 @@ switching_to_default = False
 for seg in segments(command):
     if not seg:
         continue
-    # git may be preceded by env assignments or flags such as -C <dir>
     try:
         gi = seg.index("git")
     except ValueError:
@@ -135,43 +200,56 @@ for seg in segments(command):
               "The user merges; stop at the pull request.")
     if gi == -1:
         continue
-    args = [a for a in seg[gi + 1:] if not a.startswith("-")]
-    if not args:
+    sub, sub_args, rest, target_dir, git_dir = parse_git_cmd(seg[gi + 1:])
+    if not sub:
         continue
-    sub = args[0]
+    eff_dir = target_dir if (target_dir and os.path.isdir(target_dir)) else None
+    eff_git_dir = None
+    if git_dir:
+        cand = git_dir if (os.path.isabs(git_dir) or not eff_dir) else os.path.join(eff_dir, git_dir)
+        if os.path.isdir(cand):
+            eff_git_dir = os.path.abspath(cand)
+    if eff_dir or eff_git_dir:
+        seg_defaults = default_branches(repo_dir=eff_dir, git_dir=eff_git_dir)
+        seg_head = current_branch(repo_dir=eff_dir, git_dir=eff_git_dir)
+    else:
+        seg_defaults = defaults
+        seg_head = head
 
-    if sub in ("checkout", "switch") and any(a in defaults for a in args[1:]):
+    if sub in ("checkout", "switch") and any(a in seg_defaults for a in sub_args):
         switching_to_default = True
 
-    if sub == "merge" and (head in defaults or switching_to_default):
-        block(f"Blocked: merging into the default branch ({head or 'default'}). "
+    if sub == "merge" and (seg_head in seg_defaults or switching_to_default):
+        block(f"Blocked: merging into the default branch ({seg_head or 'default'}). "
               "Never merge into it unasked; leave the branch or pull request "
               "for the user to merge.")
 
     if sub == "push":
-        targets = args[1:]
+        targets = sub_args
         refspecs = targets[1:] if targets else []
-        if not refspecs and head in defaults:
-            block(f"Blocked: pushing the default branch ({head}) directly. "
+        if not refspecs and seg_head in seg_defaults:
+            block(f"Blocked: pushing the default branch ({seg_head}) directly. "
                   "Push a feature branch and open a pull request instead.")
         for spec in refspecs:
             dest = spec.split(":", 1)[-1].lstrip("+")
             if dest.startswith("refs/heads/"):
                 dest = dest[len("refs/heads/"):]
-            if dest in defaults:
+            if dest in seg_defaults:
                 block(f"Blocked: pushing to the default branch ({dest}). "
                       "Push a feature branch and open a pull request instead.")
 
     if sub == "commit":
-        rest = seg[gi + 1:]
         tail = " ".join(rest)
-        # a message given as a file: read it, since the text is not inline
         for i, a in enumerate(rest):
             path = None
             if a in ("-F", "--file") and i + 1 < len(rest):
                 path = rest[i + 1]
             elif a.startswith("--file="):
                 path = a[len("--file="):]
+            if path and target_dir and not os.path.isabs(path):
+                candidate = os.path.join(target_dir, path)
+                if os.path.isfile(candidate):
+                    path = candidate
             if path and os.path.isfile(path):
                 try:
                     tail += "\n" + open(path, encoding="utf-8",
@@ -183,4 +261,4 @@ for seg in segments(command):
                   "Never add Co-Authored-By or any co-author trailer; commit "
                   "again without it.")
 
-sys.exit(0)
+allow()

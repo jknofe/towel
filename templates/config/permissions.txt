@@ -1,4 +1,4 @@
-# Read-only permission allow list for .claude/settings.json.
+# Read-only permission allow list for .claude/settings.json and .opencode/opencode.json.
 # One entry per line. $tools_dir is substituted at render time.
 # Compound commands (a && b) prompt unless every part of the chain matches,
 # which is why cd/echo/pwd/read-only git are here.
@@ -29,9 +29,10 @@ Bash(git log:*)
 Bash(git diff:*)
 Bash(git show:*)
 Bash(git branch:*)
-Bash(git -C .ai:*)
+Bash(git -C .towel:*)
 Bash(gh pr checks:*)
 Bash(gh run view:*)
 Bash(gh run watch:*)
 Bash(python3 ${tools_dir}/probe.py:*)
-Bash(python3 ${tools_dir}/tasks.py:*)
+Bash(python3 ${tools_dir}/notes_check.py:*)
+Bash(python3 ${tools_dir}/tasks_list.py:*)

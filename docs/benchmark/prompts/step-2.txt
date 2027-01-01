@@ -1,0 +1,3 @@
+In frontend/src/lib/black-hole.ts, raise DEFAULT_BLUR to 4.0. Make clicking #event-horizon reseed the live black hole SVG (adjust frontend/src/lib/BlackHole.svelte, frontend/src/App.svelte, frontend/src/app.css so #event-horizon is clickable with pointer cursor while keeping surrounding space background non-blocking). Update covering tests in frontend/src/lib/black-hole.test.ts. Run frontend checks (npm test, npm run check, npm run build).
+
+All design decisions are finalized above; proceed autonomously without asking questions. Use the Docker test container and npm commands in AGENTS.md. No Playwright, no ~/paper-hole-pdfs. Commit locally on branch bench/run once checks and review pass (there is no remote).

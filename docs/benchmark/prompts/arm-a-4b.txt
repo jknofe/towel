@@ -1,0 +1,1 @@
+/task do zip-bundle — Proceed autonomously without asking questions. Use the Docker test container and npm commands in AGENTS.md. No Playwright, no ~/paper-hole-pdfs. Commit locally on branch bench/run once checks and review pass (there is no remote).
