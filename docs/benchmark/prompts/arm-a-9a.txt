@@ -1,0 +1,8 @@
+/task create home-network-login Optional single-password login for home network access
+
+Add optional single-password home-network authentication controlled by env var APP_PASSWORD (when unset or empty, auth is completely disabled so all existing endpoints and tests continue to work without login):
+1. Backend (backend/paper_hole/auth.py, backend/paper_hole/api.py, compose.yaml, README.md, backend/tests/test_auth.py): stdlib-only (hmac, hashlib, secrets, time) signed HttpOnly; SameSite=Lax session cookie (paper_hole_session), constant-time password check (hmac.compare_digest), session secret derived from APP_SECRET or persisted/generated cleanly per app/data dir. Add GET /api/auth (returns {"enabled": bool, "authenticated": bool}), POST /api/login ({"password": "..."}, 200 + sets cookie or 401), and POST /api/logout (200 + clears cookie). When APP_PASSWORD is non-empty, reject unauthenticated requests to all other /api/* endpoints with 401.
+2. Frontend (frontend/src/lib/auth.ts, frontend/src/lib/auth.test.ts, frontend/src/App.svelte, frontend/src/app.css, frontend/src/lib/i18n.ts): check /api/auth on startup; when enabled and unauthenticated, show a clean DE/EN password login screen over the space background; when authenticated, show a subtle Logout button and handle 401 responses cleanly by returning to the login screen.
+Run backend checks (Docker) and frontend checks (npm test, npm run check, npm run build).
+
+All design decisions are finalized above; there is no external tracker issue ("none - local benchmark"). Do not ask questions; create the task file, commit .ai, and stop ready for /task do.

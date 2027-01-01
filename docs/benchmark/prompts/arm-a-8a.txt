@@ -1,0 +1,9 @@
+/task create mobile-ios-webapp Small-screen responsive layout and iOS Home Screen web app
+
+Make PaperHole comfortable on phones and as an iPhone Home Screen web app (headless-verified via Vitest/svelte-check/Vite build; no Playwright):
+1. Update frontend/index.html and frontend/public/manifest.webmanifest with iOS Home Screen metadata (viewport-fit=cover, apple-mobile-web-app-capable, apple-mobile-web-app-status-bar-style, apple-mobile-web-app-title, theme-color), strictly NO service worker and NO offline caching.
+2. Update frontend/src/app.css, frontend/src/App.svelte, and frontend/src/lib/BlackHole.svelte (plus pure state/helper module frontend/src/lib/responsive.ts and frontend/src/lib/responsive.test.ts) so viewports <= 768px switch from the desktop two-column 300px grid to a single-column flow: search/list view when no document is open, full-width preview view with a clear Back button (DE/EN in i18n.ts) when a document is open, keeping prev/next, tags, bundle +, Print, and Download accessible.
+3. Handle touch/iOS ergonomics: env(safe-area-inset-*) padding, >= 16px search input font size to avoid iOS Safari focus zoom, touch-sized tap targets (>= 40px), keyboard shortcut hints hidden on narrow/coarse-pointer screens, no horizontal overflow on 375px/390px (including / tag dropdown and ZIP (N) popover), and center the live black hole SVG on <= 768px without the +300px desktop sidebar offset while preserving desktop layout unchanged.
+Run frontend checks (npm test, npm run check, npm run build).
+
+All design decisions are finalized above; there is no external tracker issue ("none - local benchmark"). Do not ask questions; create the task file, commit .ai, and stop ready for /task do.

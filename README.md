@@ -30,6 +30,23 @@ Daily loop:
 
 Because everything is local, there is no shared sync protocol, no user permission model, and no server to operate. If you run a multi-developer engineering team that needs shared org-wide agent configuration, central policy enforcement, or hosted telemetry, `towel` is the wrong tool.
 
+## Benchmark: v15.7 vs v20.0
+
+Measured over 10 feature steps on [`jknofe/paper-hole`](https://github.com/jknofe/paper-hole) starting from commit [`03a20ac`](https://github.com/jknofe/paper-hole/commit/03a20acea4a96e5b7bad441100d7a6ea64a55d2a) in OpenCode (`v2.5.1`), using identical models (`claude-agent/opus` for main and reviewer, `claude-agent/sonnet` for worker), the same `150k` compaction threshold, and identical starting notes.
+
+| Metric | v15.7 (`f659942`) | towel 20.0 (`ddeb8a7`) | Delta |
+| --- | ---: | ---: | ---: |
+| API-equiv USD (Opus $5/$25) | $19.58 | $16.19 | -$3.38 (-17.3%) |
+| API-equiv USD (Opus $15/$75 ref) | $44.53 | $34.73 | -$9.80 (-22.0%) |
+| Total tokens | 23.63M | 15.99M | -7.65M (-32.4%) |
+| Main Opus cost (turns) | $8.38 (123) | $4.87 (79) | -$3.52 (-42.0%) |
+| Peak main context (compactions) | 156,451 (1) | 122,900 (0) | -33,551 (-21.4%) |
+| Total turns / tool calls | 406 / 606 | 312 / 440 | -94 / -166 (-23.2% / -27.4%) |
+| Wall-clock | 2,397.1s | 2,440.0s | +42.9s (+1.8%) |
+| Tests / parity check | 179 / pass | 177 / pass | equal parity |
+
+`towel 20.0` delegated 9 of the 10 steps to `worker` with zero review waivers, and all 9 workers ran their own checks, spawned `reviewer`, and committed directly on the feature branch. That is a single run per arm (`n=1`): wall-clock is a wash (`+1.8%`), and because peak context stayed at `122,900`, OpenCode auto-compaction was not triggered live on v20.0. See [docs/benchmark/README.md](docs/benchmark/README.md) for the exact 10-step playbook, scripts, prompts, and detailed results.
+
 ## Quickstart
 
 Clone the repo and run `install.sh`:
