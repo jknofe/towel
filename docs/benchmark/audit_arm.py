@@ -263,7 +263,7 @@ def main() -> None:
 
     if args.results_json:
         res = json.loads(Path(args.results_json).read_text(encoding="utf-8"))
-        lines.append("\n## Half-by-half role split (USD $5/$25)")
+        lines.append("\n## Half-by-half role split (Opus 5.5 / Sonnet 5.5 USD)")
         for arm_key in ("arm_a", "arm_b"):
             if arm_key not in res:
                 continue

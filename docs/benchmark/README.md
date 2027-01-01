@@ -159,8 +159,8 @@ python3 docs/benchmark/audit_arm.py \
 
 `claude-agent` reports provider `cost: 0`, so `parse_bench10.py` computes API-equivalent USD from exported token fields using these per-1M-token rates (reasoning tokens billed at output rate):
 
-- Opus: `$5.00` input, `$6.25` cache write, `$0.50` cache read, `$25.00` output (reference legacy rate also printed: `$15.00` / `$18.75` / `$1.50` / `$75.00`)
-- Sonnet: `$3.00` input, `$3.75` cache write, `$0.30` cache read, `$15.00` output
+- Opus 5.5: `$4.00` input, `$5.00` 5-min cache write, `$0.20` cache read, `$20.00` output
+- Sonnet 5.5: `$2.00` input, `$2.50` 5-min cache write, `$0.10` cache read, `$10.00` output
 
 ### 8. Run independent quality and parity checks
 
@@ -187,8 +187,7 @@ Recorded against `paper-hole @ 03a20ac` on OpenCode `v2.5.1`:
 
 | Metric | v15.7 (Arm A) | towel 20.0 (Arm B) | Delta (B vs A) |
 | --- | ---: | ---: | ---: |
-| API-equiv USD (Opus $5/$25) | $19.58 | $16.19 | -$3.38 (-17.3%) |
-| API-equiv USD (Opus $15/$75 ref) | $44.53 | $34.73 | -$9.80 (-22.0%) |
+| API-equiv USD (Opus 5.5 / Sonnet 5.5) | $11.29 | $9.85 | -$1.44 (-12.7%) |
 | Total tokens (all fields) | 23,632,035 | 15,985,470 | -7,646,565 (-32.4%) |
 | Uncached input tokens | 950 | 718 | -232 (-24.4%) |
 | Cache read tokens | 22,347,946 | 14,703,295 | -7,644,651 (-34.2%) |
@@ -209,37 +208,37 @@ Recorded against `paper-hole @ 03a20ac` on OpenCode `v2.5.1`:
 
 | Half | Metric | v15.7 (Arm A) | towel 20.0 (Arm B) | Delta (B vs A) |
 | --- | --- | ---: | ---: | ---: |
-| Steps 1 to 5 | API USD ($5/$25) | $8.69 | $6.72 | -$1.97 (-22.6%) |
+| Steps 1 to 5 | API USD (Opus 5.5 / Sonnet 5.5) | $4.96 | $4.24 | -$0.72 (-14.5%) |
 | Steps 1 to 5 | Total tokens | 10,750,416 | 5,770,193 | -4,980,223 (-46.3%) |
 | Steps 1 to 5 | Wall-clock | 1,017.8s | 966.2s | -51.6s |
-| Steps 1 to 5 | Role USD (main / worker / reviewer) | $3.99 / $3.30 / $1.40 | $1.99 / $2.81 / $1.93 | - |
-| Steps 6 to 10 | API USD ($5/$25) | $10.89 | $9.47 | -$1.42 (-13.0%) |
+| Steps 1 to 5 | Role USD (main / worker / reviewer) | $2.24 / $1.72 / $1.00 | $1.24 / $1.60 / $1.40 | - |
+| Steps 6 to 10 | API USD (Opus 5.5 / Sonnet 5.5) | $6.33 | $5.61 | -$0.72 (-11.3%) |
 | Steps 6 to 10 | Total tokens | 12,881,619 | 10,215,277 | -2,666,342 (-20.7%) |
 | Steps 6 to 10 | Wall-clock | 1,379.2s | 1,473.8s | +94.6s |
-| Steps 6 to 10 | Role USD (main / worker / reviewer / comp) | $4.40 / $3.79 / $2.56 / $0.14 | $2.88 / $4.12 / $2.48 / $0.00 | - |
+| Steps 6 to 10 | Role USD (main / worker / reviewer / comp) | $2.47 / $1.97 / $1.82 / $0.08 | $1.55 / $2.25 / $1.81 / $0.00 | - |
 
 ### Role split
 
 #### v15.7 (Arm A)
 
-| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD ($5/$25) |
+| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| main | 123 | 332 | 9,983,233 | 221,437 | 64,808 | 15,392 | $8.38 |
-| worker | 199 | 438 | 10,468,526 | 485,404 | 114,670 | 27,570 | $7.10 |
-| reviewer | 83 | 178 | 1,739,738 | 301,804 | 31,561 | 16,612 | $3.96 |
-| compaction | 1 | 2 | 156,449 | 2,098 | 1,783 | 0 | $0.14 |
+| main | 123 | 332 | 9,983,233 | 221,437 | 64,808 | 15,392 | $4.71 |
+| worker | 199 | 438 | 10,468,526 | 485,404 | 114,670 | 27,570 | $3.68 |
+| reviewer | 83 | 178 | 1,739,738 | 301,804 | 31,561 | 16,612 | $2.82 |
+| compaction | 1 | 2 | 156,449 | 2,098 | 1,783 | 0 | $0.08 |
 
 #### towel 20.0 (Arm B)
 
-| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD ($5/$25) |
+| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| main | 79 | 222 | 5,545,502 | 122,898 | 49,511 | 3,418 | $4.87 |
-| worker | 153 | 332 | 7,633,959 | 524,193 | 128,055 | 49,590 | $6.92 |
-| reviewer | 80 | 164 | 1,523,834 | 344,136 | 32,418 | 27,238 | $4.40 |
+| main | 79 | 222 | 5,545,502 | 122,898 | 49,511 | 3,418 | $2.78 |
+| worker | 153 | 332 | 7,633,959 | 524,193 | 128,055 | 49,590 | $3.85 |
+| reviewer | 80 | 164 | 1,523,834 | 344,136 | 32,418 | 27,238 | $3.22 |
 
 ### Compaction behavior
 
-Arm A (`v15.7`) crossed 150k during Step 8a (`user#12: /task create mobile-ios-webapp`) and compacted once from `156,451` to `37,906` tokens (`-118,545`, `-75.8%`, next cache write `32,211`, cost `$0.14`, summary `4,072` chars). The summary omitted the `opencode session export <id>` recovery line.
+Arm A (`v15.7`) crossed 150k during Step 8a (`user#12: /task create mobile-ios-webapp`) and compacted once from `156,451` to `37,906` tokens (`-118,545`, `-75.8%`, next cache write `32,211`, cost `$0.08`, summary `4,072` chars). The summary omitted the `opencode session export <id>` recovery line.
 
 Arm B (`towel 20.0`) peaked at `122,900` tokens on Step 10 and stayed below `COMPACT_AT = 150000`, so compaction fired 0 times. The deterministic `towel-recovery` entry in `.opencode/plugins/towel.js` was therefore not exercised live in this run and remains covered by `tests/test_opencode_plugin.py`.
 
@@ -283,7 +282,7 @@ Arm B (`towel 20.0`) peaked at `122,900` tokens on Step 10 and stayed below `COM
 
 ### Delegation audit (towel 20.0)
 
-In Arm B, `main` stayed mostly hands-off, dropping Opus main spend from `$8.38` (`123` turns) to `$4.87` (`79` turns, `-42.0%`):
+In Arm B, `main` stayed mostly hands-off, dropping Opus 5.5 main spend from `$4.71` (`123` turns) to `$2.78` (`79` turns, `-40.9%`):
 
 - 0 review waivers across all 10 `worker` dispatches (9 unique worker sessions; Step 6 dispatched to `worker` twice)
 - 9 of 9 workers ran their own checks, spawned `reviewer`, and committed directly on `bench/run`
@@ -303,4 +302,4 @@ Both clones verified `rules_version: 2`, `step6_no_behorde_fp: true`, `tag_only_
 
 ### Trade-offs and limits
 
-This is a single run per arm (`n=1`) on one repository and one harness (OpenCode). On `paper-hole`, `towel 20.0` cut API-equivalent cost by `17.3%` (`22.0%` at legacy Opus `$15/$75`), total tokens by `32.4%`, and turns by `23.2%`, while wall-clock was essentially unchanged (`+42.9s`, `+1.8%`). Because `towel 20.0` stayed under `150k` tokens through Step 10, live auto-compaction recovery was not triggered in this run.
+This is a single run per arm (`n=1`) on one repository and one harness (OpenCode). On `paper-hole`, `towel 20.0` cut API-equivalent cost by `12.7%` (at Opus 5.5 and Sonnet 5.5 API rates), total tokens by `32.4%`, and turns by `23.2%`, while wall-clock was essentially unchanged (`+42.9s`, `+1.8%`). Because `towel 20.0` stayed under `150k` tokens through Step 10, live auto-compaction recovery was not triggered in this run.

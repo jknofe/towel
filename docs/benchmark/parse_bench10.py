@@ -8,14 +8,9 @@ from collections import defaultdict
 from pathlib import Path
 
 PRICES = {
-    "opus": {"input": 5.00, "cache_write": 6.25, "cache_read": 0.50, "output": 25.00},
-    "sonnet": {"input": 3.00, "cache_write": 3.75, "cache_read": 0.30, "output": 15.00},
+    "opus": {"input": 4.00, "cache_write": 5.00, "cache_read": 0.20, "output": 20.00},
+    "sonnet": {"input": 2.00, "cache_write": 2.50, "cache_read": 0.10, "output": 10.00},
     "haiku": {"input": 1.00, "cache_write": 1.25, "cache_read": 0.10, "output": 5.00},
-}
-PRICES_OPUS_15_75 = {
-    "opus": {"input": 15.00, "cache_write": 18.75, "cache_read": 1.50, "output": 75.00},
-    "sonnet": PRICES["sonnet"],
-    "haiku": PRICES["haiku"],
 }
 
 
@@ -41,7 +36,7 @@ def calc_cost(tokens, family, table=PRICES):
 def empty_bucket():
     return {
         "input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "reasoning": 0,
-        "total_tokens": 0, "provider_cost_usd": 0.0, "api_usd": 0.0, "api_usd_opus_15_75": 0.0, "turns": 0,
+        "total_tokens": 0, "provider_cost_usd": 0.0, "api_usd": 0.0, "turns": 0,
     }
 
 
@@ -60,7 +55,6 @@ def add_to_bucket(b, tokens, provider_cost, family):
     b["total_tokens"] += inp + cread + cwrite + out + reas
     b["provider_cost_usd"] += provider_cost or 0.0
     b["api_usd"] += calc_cost(tokens, family, PRICES)
-    b["api_usd_opus_15_75"] += calc_cost(tokens, family, PRICES_OPUS_15_75)
     b["turns"] += 1
 
 
@@ -317,7 +311,7 @@ def main():
         "# 10-Step Token, Cost & Compaction Benchmark: v15.7 vs towel 20.0",
         "",
         "Models: Main `claude-agent/opus`, Worker `claude-agent/sonnet`, Reviewer `claude-agent/opus`.",
-        "Pricing note: `claude-agent` reports provider `cost: 0`; API-equiv USD uses Opus `$5/$6.25/$0.50/$25` and Sonnet `$3/$3.75/$0.30/$15` per 1M tokens (output+reasoning at output rate; Opus `$15/$75` shown as reference).",
+        "Pricing note: `claude-agent` reports provider `cost: 0`; API-equiv USD uses Opus 5.5 `$4/$5/$0.20/$20` and Sonnet 5.5 `$2/$2.50/$0.10/$10` per 1M tokens (5-min cache write; output+reasoning at output rate).",
         "",
         "## Headline comparison (all 10 steps)",
         "",
@@ -332,8 +326,7 @@ def main():
         else:
             lines.append(f"| {label} | {va} | {vb} | - |")
 
-    row("API-equiv USD (Opus $5/$25)", a["total"]["api_usd"], b["total"]["api_usd"], fu)
-    row("API-equiv USD (Opus $15/$75 ref)", a["total"]["api_usd_opus_15_75"], b["total"]["api_usd_opus_15_75"], fu)
+    row("API-equiv USD (Opus 5.5 / Sonnet 5.5)", a["total"]["api_usd"], b["total"]["api_usd"], fu)
     row("Total tokens (all fields)", a["total"]["total_tokens"], b["total"]["total_tokens"])
     row("Uncached input tokens", a["total"]["input"], b["total"]["input"])
     row("Cache read tokens", a["total"]["cache_read"], b["total"]["cache_read"])
@@ -361,12 +354,12 @@ def main():
     lines += ["", "## Half-by-half split: Steps 1-5 vs Steps 6-10", "", "| Half | Metric | v15.7 (Arm A) | towel 20.0 (Arm B) | Delta (B vs A) |", "| --- | --- | ---: | ---: | ---: |"]
     for hkey, hlabel in (("h1", "Steps 1-5"), ("h2", "Steps 6-10")):
         ha, hb = a["by_half"][hkey], b["by_half"][hkey]
-        lines.append(f"| {hlabel} | API USD ($5/$25) | {fu(ha['api_usd'])} | {fu(hb['api_usd'])} | {fu(hb['api_usd']-ha['api_usd'])} ({(hb['api_usd']-ha['api_usd'])/ha['api_usd']*100:+.1f}%) |")
+        lines.append(f"| {hlabel} | API USD (Opus 5.5 / Sonnet 5.5) | {fu(ha['api_usd'])} | {fu(hb['api_usd'])} | {fu(hb['api_usd']-ha['api_usd'])} ({(hb['api_usd']-ha['api_usd'])/ha['api_usd']*100:+.1f}%) |")
         lines.append(f"| {hlabel} | Total tokens | {fi(ha['total_tokens'])} | {fi(hb['total_tokens'])} | {fi(hb['total_tokens']-ha['total_tokens'])} ({(hb['total_tokens']-ha['total_tokens'])/ha['total_tokens']*100:+.1f}%) |")
         lines.append(f"| {hlabel} | Wall-clock (s) | {a[hkey+'_wall_sec']:.1f}s | {b[hkey+'_wall_sec']:.1f}s | {b[hkey+'_wall_sec']-a[hkey+'_wall_sec']:+.1f}s |")
 
     for arm in (a, b):
-        lines += ["", f"## Role split: {arm['arm']}", "", "| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD ($5/$25) |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+        lines += ["", f"## Role split: {arm['arm']}", "", "| Role | Turns | Input | Cache read | Cache write | Output | Reasoning | API USD |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
         for role in ("main", "worker", "reviewer", "compaction", "updater"):
             if role not in arm["by_role"]:
                 continue

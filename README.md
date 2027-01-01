@@ -36,10 +36,9 @@ Measured over 10 feature steps on [`jknofe/paper-hole`](https://github.com/jknof
 
 | Metric | v15.7 (`f659942`) | towel 20.0 (`ddeb8a7`) | Delta |
 | --- | ---: | ---: | ---: |
-| API-equiv USD (Opus $5/$25) | $19.58 | $16.19 | -$3.38 (-17.3%) |
-| API-equiv USD (Opus $15/$75 ref) | $44.53 | $34.73 | -$9.80 (-22.0%) |
+| API-equiv USD (Opus 5.5 / Sonnet 5.5) | $11.29 | $9.85 | -$1.44 (-12.7%) |
 | Total tokens | 23.63M | 15.99M | -7.65M (-32.4%) |
-| Main Opus cost (turns) | $8.38 (123) | $4.87 (79) | -$3.52 (-42.0%) |
+| Main Opus 5.5 cost (turns) | $4.71 (123) | $2.78 (79) | -$1.93 (-40.9%) |
 | Peak main context (compactions) | 156,451 (1) | 122,900 (0) | -33,551 (-21.4%) |
 | Total turns / tool calls | 406 / 606 | 312 / 440 | -94 / -166 (-23.2% / -27.4%) |
 | Wall-clock | 2,397.1s | 2,440.0s | +42.9s (+1.8%) |
