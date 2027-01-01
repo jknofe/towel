@@ -354,8 +354,10 @@ def main():
     lines += ["", "## Half-by-half split: Steps 1-5 vs Steps 6-10", "", "| Half | Metric | v15.7 (Arm A) | towel 20.0 (Arm B) | Delta (B vs A) |", "| --- | --- | ---: | ---: | ---: |"]
     for hkey, hlabel in (("h1", "Steps 1-5"), ("h2", "Steps 6-10")):
         ha, hb = a["by_half"][hkey], b["by_half"][hkey]
-        lines.append(f"| {hlabel} | API USD (Opus 5.5 / Sonnet 5.5) | {fu(ha['api_usd'])} | {fu(hb['api_usd'])} | {fu(hb['api_usd']-ha['api_usd'])} ({(hb['api_usd']-ha['api_usd'])/ha['api_usd']*100:+.1f}%) |")
-        lines.append(f"| {hlabel} | Total tokens | {fi(ha['total_tokens'])} | {fi(hb['total_tokens'])} | {fi(hb['total_tokens']-ha['total_tokens'])} ({(hb['total_tokens']-ha['total_tokens'])/ha['total_tokens']*100:+.1f}%) |")
+        usd_pct = f" ({(hb['api_usd'] - ha['api_usd']) / ha['api_usd'] * 100:+.1f}%)" if ha["api_usd"] else ""
+        tok_pct = f" ({(hb['total_tokens'] - ha['total_tokens']) / ha['total_tokens'] * 100:+.1f}%)" if ha["total_tokens"] else ""
+        lines.append(f"| {hlabel} | API USD (Opus 5.5 / Sonnet 5.5) | {fu(ha['api_usd'])} | {fu(hb['api_usd'])} | {fu(hb['api_usd']-ha['api_usd'])}{usd_pct} |")
+        lines.append(f"| {hlabel} | Total tokens | {fi(ha['total_tokens'])} | {fi(hb['total_tokens'])} | {fi(hb['total_tokens']-ha['total_tokens'])}{tok_pct} |")
         lines.append(f"| {hlabel} | Wall-clock (s) | {a[hkey+'_wall_sec']:.1f}s | {b[hkey+'_wall_sec']:.1f}s | {b[hkey+'_wall_sec']-a[hkey+'_wall_sec']:+.1f}s |")
 
     for arm in (a, b):

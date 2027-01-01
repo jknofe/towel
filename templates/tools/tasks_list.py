@@ -239,12 +239,6 @@ def cmd_tree():
         for i, kid in enumerate(kids):
             walk(kid, child_prefix, i == len(kids) - 1, stack | {tid})
 
-    # Render ordered roots first, then any unvisited cycle nodes.
-    ordered_roots = list(roots)
-    for tid in sorted(by_id):
-        if tid not in ordered_roots and not any(r in parents[tid] for r in ordered_roots):
-            ordered_roots.append(tid)
-
     # Walk roots, adding any remaining unvisited cycle member after.
     pending = list(roots)
     emitted = []

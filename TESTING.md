@@ -21,7 +21,7 @@ for t in tests/test_*.py; do echo "=== $t ==="; python3 "$t" || exit 1; done
 | `tests/test_notes_link.py` | `notes_check.py --link` `.claude/rules/towel-notes-*.md` symlinks and legacy `ai-notes-*.md` cleanup |
 | `tests/test_models.py` | Probe-free `towel --models` with arbitrary provider/model strings and `inherit`/`clear` across `agy`, `opencode`, `claude` |
 | `tests/test_opencode_config.py` | `.opencode/opencode.json` user key preservation, `.ai/notes.md` -> `.towel/notes.md` rewrite, legacy compaction block removal |
-| `tests/test_opencode_plugin.py` | `.opencode/plugins/towel.js` syntax, project ownership guard, `git_guard.py` and `towel_repo_clean.py` wiring |
+| `tests/test_opencode_plugin.py` | `.opencode/plugins/towel.js` syntax, project ownership guard, `git_guard.py` and `towel_repo_clean.py` wiring, `100k` `towel-context` cue, `150k` compaction and `towel-recovery` |
 | `tests/test_settings.py` | `.claude/settings.json` hooks, permissions, and `autoMemoryEnabled` preservation |
 | `tests/test_claude_md.py` | `CLAUDE.md` `@AGENTS.md` import handling |
 | `tests/test_harness_switch.py` | Cross-harness switching (`agy`, `opencode`, `claude`) and v15.7 `.ai/` -> v20.0 `.towel/` lossless migration |

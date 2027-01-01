@@ -430,7 +430,7 @@ def render_settings_json() -> str:
 
 
 def render_opencode_config() -> str:
-    """OpenCode V2 `.opencode/opencode.json` (no compaction override)."""
+    """OpenCode V2 `.opencode/opencode.json` with safe-idle compaction settings."""
     rules = []
     for entry in render.sectioned_list("config/permissions.txt",
                                        sections=("shared",),

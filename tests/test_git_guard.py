@@ -117,6 +117,48 @@ def main():
         check(r.returncode == 0 and json.loads(r.stdout)["decision"] == "deny",
               "agy falls back to workspacePaths")
 
+        # Global options (-C <dir>, chained relative -C, --git-dir, -c, -F)
+        parent = Path(td).parent
+        sub = repo / "sub"
+        sub.mkdir()
+        (repo / "msg_bad.txt").write_text("x\n\nCo-Authored-By: a <b@c>\n", encoding="utf-8")
+        (repo / "msg_ok.txt").write_text("normal commit\n", encoding="utf-8")
+        global_blocked = [
+            (f"git -C {repo} push origin main", parent),
+            (f"git -C {repo} push", parent),
+            (f"git -C {repo} merge feature", parent),
+            (f'git -C {repo} commit -m "x\n\nCo-Authored-By: a <b@c>"', parent),
+            (f"git -C {repo.name} push origin main", parent),
+            (f"git -C {repo.name} -C sub -C .. push origin main", parent),
+            (f"git -C {repo} commit -F msg_bad.txt", parent),
+            (f"git -C {repo} commit --file=msg_bad.txt", parent),
+            (f"git --git-dir {repo}/.git push origin main", parent),
+            (f"git --git-dir={repo}/.git push", parent),
+            (f"git --git-dir={repo}/.git --work-tree={repo} merge feature", parent),
+            (f"git -C {repo.name} --git-dir .git push origin main", parent),
+            ("git -c commit.gpgsign=false push origin main", repo),
+        ]
+        global_passed = [
+            (f'git -C {repo} commit -m "normal commit"', parent),
+            (f"git -C {repo} commit -F msg_ok.txt", parent),
+            (f"git -C {repo} push origin feature", parent),
+            (f"git -C {repo}", parent),
+        ]
+        for c, cwd in global_blocked:
+            r = run_legacy(c, cwd)
+            check(r.returncode == 2, f"legacy global-opt not blocked: {c!r}")
+            ra = run_agy(c, cwd)
+            da = json.loads(ra.stdout) if ra.stdout.strip() else {}
+            check(ra.returncode == 0 and da.get("decision") == "deny",
+                  f"agy global-opt not blocked: {c!r}: rc={ra.returncode} out={ra.stdout!r}")
+        for c, cwd in global_passed:
+            r = run_legacy(c, cwd)
+            check(r.returncode == 0, f"legacy global-opt harmless blocked: {c!r}")
+            ra = run_agy(c, cwd)
+            da = json.loads(ra.stdout) if ra.stdout.strip() else None
+            check(ra.returncode == 0 and da == {},
+                  f"agy global-opt harmless blocked: {c!r}: rc={ra.returncode} out={ra.stdout!r}")
+
     if failures:
         print(f"FAIL ({len(failures)})")
         for f in failures:

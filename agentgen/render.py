@@ -11,7 +11,7 @@ braces (JSON, dict literals, f-strings inside the generated tools) that
 `str.format` would demand be doubled, and a missed escape there is a silent
 corruption. `Template.safe_substitute` ignores braces entirely and leaves
 unknown `$NAME` alone, so the harness variables that must survive into the
-output verbatim (`$ARGUMENTS`, `$LLM_AGENT_HOME`, `$CLAUDE_PROJECT_DIR`) need
+output verbatim (`$ARGUMENTS`, `$TOWEL_HOME`, `$CLAUDE_PROJECT_DIR`) need
 no escaping either. Keep slot names lowercase so they cannot collide with
 those.
 """
@@ -23,7 +23,7 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 
 # Reserved: uppercase names that appear literally in emitted content and must
 # never be used as slot names, or safe_substitute would eat them.
-PASSTHROUGH = ("ARGUMENTS", "LLM_AGENT_HOME", "CLAUDE_PROJECT_DIR")
+PASSTHROUGH = ("ARGUMENTS", "TOWEL_HOME", "CLAUDE_PROJECT_DIR")
 
 _cache = {}
 
