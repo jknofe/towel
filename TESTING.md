@@ -9,13 +9,14 @@ for t in tests/test_*.py; do echo "=== $t ==="; python3 "$t" || exit 1; done
 
 | Test | Covers |
 |---|---|
-| `tests/check_templates.py` | No orphan templates, no unfilled `${slot}`, valid Python AST & JSON, no em dashes, `AGENTS.md` word budget (<500 words), same commands across all 3 harnesses |
+| `tests/check_templates.py` | No orphan templates, no unfilled `${slot}`, valid Python AST & JSON, no em dashes, `AGENTS.md` word budget (<=550 words), same commands across all 3 harnesses |
 | `tests/test_agy.py` | `.agents/` scaffold layout, exact AGY tool names, valid hook JSON configs, `hooks:` relative path resolution, `agy_model_hook.py`, `agy_context_watch.py` |
 | `tests/test_git_guard.py` | Default-branch merge/push, `gh pr merge`, `Co-Authored-By`, `rtk` unwrapping on both AGY protojson (exit `0`) and Claude/OpenCode (exit `2`) |
 | `tests/test_towel_repo_clean.py` | Turn-end dirty `.towel/` guard and repo healing on AGY (`continuationActive`/`terminationReason`/`continue`) and Claude/OpenCode (`stop_hook_active`/`block`) |
 | `tests/test_reviewer_guard.py` | Read-only shell allowlist (synced with `const.REVIEWER_SHELL`) and worker spawn guard on AGY and Claude Code |
 | `tests/test_session_hook.py` | `notes_session.py` SessionStart injection on AGY (`injectSteps.systemMessage`) and Claude Code (plain stdout) |
 | `tests/test_notes.py` | `notes_check.py` size caps, dead cited paths, broken/unlinked leaves, `--session` output |
+| `tests/test_probe.py` | `probe.py` resolves the host repo root (not its parent) when run from `.towel/tools/probe.py` |
 | `tests/test_tasks_list.py` | `tasks_list.py` table (`list`), `tree` dependencies/cycles, `.current` pointer, flags, nested & flat TODOs |
 | `tests/test_notes_link.py` | `notes_check.py --link` `.claude/rules/towel-notes-*.md` symlinks and legacy `ai-notes-*.md` cleanup |
 | `tests/test_models.py` | Probe-free `towel --models` with arbitrary provider/model strings and `inherit`/`clear` across `agy`, `opencode`, `claude` |

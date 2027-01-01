@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Command detection for /explore.
+"""Command detection for /towel-explore.
 
 Prints the build/test/lint commands this project appears to use and the
 documentation it already has. That is all: a module map or LOC table is a
 repository overview, and an overview does not help an agent find anything
-(CONCEPT.md section 38). Detection is a prompt for /explore's questions, not
-an answer; the user's own commands win where the two disagree.
+(CONCEPT.md section 38). Detection is a prompt for /towel-explore's questions,
+not an answer; the user's own commands win where the two disagree.
 
 Read-only; stdlib only.
 
-Usage: python3 .ai/agent/tools/probe.py   (from anywhere)
+Usage: python3 .towel/tools/probe.py   (from anywhere)
 """
 import json
 import re
@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2].parent  # host repo root (above .ai/)
+ROOT = Path(__file__).resolve().parents[2]  # host repo root (above .towel/)
 
 DEP_MANIFESTS = [
     "package.json", "Cargo.toml", "go.mod", "pyproject.toml", "setup.cfg",
@@ -134,8 +134,8 @@ README_MIN_WORDS = 200
 
 def detect_docs(names, rels):
     """What the repository already documents. A context file that restates
-    existing docs adds cost without adding information, so /explore points
-    at these instead of summarizing."""
+    existing docs adds cost without adding information, so /towel-explore
+    points at these instead of summarizing."""
     out = []
     for name in sorted(names):
         if name.lower().startswith("readme"):

@@ -31,7 +31,7 @@
       "Bash(git ls-files:*)",
       "Bash(git ls-remote:*)",
       "Bash(git rev-parse:*)",
-      "Bash(git -C .ai:*)"
+      "Bash(git -C .towel:*)"
     ]
   }
 }

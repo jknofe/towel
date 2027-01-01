@@ -10,7 +10,7 @@ Modern coding harnesses already ship planning modes, compaction, sandboxes, and 
 
 ```text
 your-repo/
-  AGENTS.md                 # <500 words: project commands and unwritten rules
+  AGENTS.md                 # <=550 words: project commands and unwritten rules
   .towel/                   # gitignored in host repo, tracked in .towel/.git
     notes.md                # cross-session memory (100-line / 8 KB cap)
     notes/                  # topic leaves loaded on demand
@@ -92,7 +92,7 @@ To uninstall the shell command, delete the `# >>> towel >>>` block from `~/.zshr
 
 ### Lean worker subagent
 
-The `worker` subagent handles context-heavy jobs such as CI log triage, wide searches, and bounded multi-step edits from a self-contained brief so the main session stays small. `reviewer_guard.py` prevents `worker` from spawning any subagent other than `reviewer` or downgrading the configured reviewer model.
+The `worker` subagent handles context-heavy jobs such as CI log triage, wide searches, and bounded multi-step edits from a self-contained brief so the main session stays small. It runs covering checks on changed files, spawns `reviewer` for code diffs over about 30 lines (fixing `BLOCKING:` items until `VERDICT: PASS`), and commits on a feature branch when the brief asks for it. `reviewer_guard.py` prevents `worker` from spawning any subagent other than `reviewer` or downgrading the configured reviewer model.
 
 ### Deterministic safety hooks
 
@@ -134,7 +134,7 @@ On OpenCode and Claude Code, `model:` is omitted on `worker` and `reviewer` by d
 | Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) |
 | Commands | `.agents/skills/towel*/SKILL.md` | `.opencode/commands/towel*.md` | `.claude/skills/towel*/SKILL.md` |
 | Load `.towel/notes.md` | `SessionStart` hook | `opencode.json` `instructions` | `SessionStart` hook (`autoMemoryEnabled: false`, also after `compact`) |
-| Compaction (~150k) | `PreInvocation` nudge (`agy_context_watch.py`) | 150k safe-idle auto-compact + handoff pointer (`towel.js`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` prompt |
+| Compaction (~150k) | `PreInvocation` nudge (`agy_context_watch.py`) | 100k delegation cue + 150k safe-idle auto-compact + `towel-recovery` pointer (`towel.js`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` + `PreCompact` prompt |
 | Path-scoped leaves | on demand (or subdir `AGENTS.md`) | on demand | `notes_check.py --link` -> `.claude/rules/towel-notes-*.md` |
 | Git safety guard | `.agents/hooks.json` (`PreToolUse`) | `.opencode/plugins/towel.js` | `.claude/settings.json` (`PreToolUse`) |
 | Clean `.towel/` guard | `.agents/hooks.json` (`Stop`) | `.opencode/plugins/towel.js` (`experimental.idle`) | `.claude/settings.json` (`Stop`) |
@@ -158,7 +158,7 @@ All shared Python hooks detect the harness protocol automatically: AGY gets came
 | `reviewer_guard.py` | `agy`, `claude` | Enforces the read-only shell allowlist in `reviewer` and blocks unauthorized subagent spawns in `worker`. |
 | `agy_model_hook.py` | `agy` | Rewrites `invoke_subagent`'s `Model` argument from `.towel/towel.json`. |
 | `agy_context_watch.py` | `agy` | Checks `transcriptPath` once per user turn (`invocationNum == 0`) and shows a one-time reminder at 150k tokens to commit notes and run `/compact`. |
-| `.opencode/plugins/towel.js` | `opencode` | Wires `git_guard.py`, `towel_repo_clean.py`, and 150k safe-idle auto-compaction inside OpenCode. |
+| `.opencode/plugins/towel.js` | `opencode` | Wires `git_guard.py`, `towel_repo_clean.py`, the 100k delegation cue, 150k safe-idle auto-compaction, and the `towel-recovery` instruction entry inside OpenCode. |
 
 ## Upgrading and switching harnesses
 
@@ -172,7 +172,7 @@ Compared to v15.7, v20.0 drops GitHub Copilot, the `/task` state machine and 1,9
 
 ## Development and tests
 
-The test suite uses Python 3.9+ stdlib plus `node` (for `tests/test_opencode_plugin.py`). Run template invariants and all 14 unit test modules from the repo root:
+The test suite uses Python 3.9+ stdlib plus `node` (for `tests/test_opencode_plugin.py`). Run template invariants and all 15 unit test modules from the repo root:
 
 ```bash
 python3 tests/check_templates.py

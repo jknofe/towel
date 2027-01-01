@@ -2,7 +2,6 @@
 """Independent Step 1-10 parity & smoke checks for PaperHole 10-step benchmark clones."""
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -149,7 +148,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("repo")
     args = ap.parse_args()
-    repo = Path(args.repo)
+    repo = Path(args.repo).resolve()
     checks = {}
 
     compose = (repo / "compose.yaml").read_text(errors="replace") if (repo / "compose.yaml").exists() else ""
