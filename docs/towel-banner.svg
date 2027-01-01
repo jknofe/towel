@@ -124,6 +124,6 @@
 
     <!-- Bottom status line -->
     <circle cx="40" cy="248" r="3.5" fill="#3fb950" class="dot-pulse"/>
-    <text x="52" y="252" class="mono" font-size="12" fill="#8b949e" xml:space="preserve">.towel: notes.md  |  AGENTS.md + .agents  |  v20.0 <tspan fill="#3fb950" class="cursor">&#9608;</tspan></text>
+    <text x="52" y="252" class="mono" font-size="12" fill="#8b949e" xml:space="preserve">.towel: notes.md  |  AGENTS.md + .agents  |  v20.1 <tspan fill="#3fb950" class="cursor">&#9608;</tspan></text>
   </g>
 </svg>

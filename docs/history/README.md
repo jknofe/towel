@@ -2,7 +2,8 @@
 
 Documents kept for their reasoning, not for current use. They describe the
 framework and its measurements at the time they were written; CONCEPT.md
-Part I is the framework as it stands.
+describes the current v20.x framework, and the archived v1 to v15.7
+concept and revision log is in git history (`git show v20.0:CONCEPT.md`).
 
 - `review.md`: review of the first benchmark rounds (2026-07).
 - `agents-md-paper-response.md` (2026-09): response to the ETH Zurich

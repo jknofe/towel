@@ -196,9 +196,9 @@ def main():
     rc, out = invoke_hook("research")
     check(rc == 0 and out == {}, f"builtin research untouched: {rc} {out}")
 
-    # Stamp records harness=agy, version=20.0, towel_home, and default models dict.
+    # Stamp records harness=agy, version=20.1, towel_home, and default models dict.
     stamp = json.loads((root / ".towel/towel.json").read_text())
-    check(stamp["harness"] == "agy" and stamp["framework_version"] == "20.0"
+    check(stamp["harness"] == "agy" and stamp["framework_version"] == "20.1"
           and stamp["models"] == {"worker": "Gemini Helium (High)",
                                   "reviewer": "Gemini Neon (High)"}
           and (Path(stamp["towel_home"]) / "towel.py").is_file(),

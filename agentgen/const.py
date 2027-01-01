@@ -4,7 +4,7 @@ from datetime import date
 
 TODAY = date.today().isoformat()
 
-FRAMEWORK_VERSION = "20.0"
+FRAMEWORK_VERSION = "20.1"
 
 TOWEL_DIR = ".towel"
 LEGACY_AI_DIR = ".ai"
