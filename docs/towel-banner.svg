@@ -1,7 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 272" role="img" aria-label="towel - single-dev local-only coding agent framework">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 272" role="img" aria-label="towel - add-on for Antigravity, OpenCode, and Claude Code">
   <defs>
     <clipPath id="cardClip">
       <rect x="1" y="1" width="838" height="270" rx="11"/>
+    </clipPath>
+
+    <clipPath id="cmd1Clip">
+      <rect x="52" y="236" width="0" height="24">
+        <animate attributeName="width" dur="20s" repeatCount="indefinite" calcMode="discrete" values="0;7.5;15;22.5;30;37.5;45;52.5;60;67.5;75;82.5;90;97.5;105;0" keyTimes="0;0.0128;0.0155;0.0182;0.021;0.0238;0.0265;0.0292;0.032;0.0348;0.0375;0.0402;0.043;0.0457;0.0485;0.13"/>
+      </rect>
+    </clipPath>
+
+    <clipPath id="cmd2Clip">
+      <rect x="52" y="236" width="0" height="24">
+        <animate attributeName="width" dur="20s" repeatCount="indefinite" calcMode="discrete" values="0;7.5;15;22.5;30;37.5;45;52.5;60;67.5;75;82.5;90;97.5;105;112.5;120;127.5;135;142.5;150;157.5;165;172.5;180;187.5;195;202.5;210;217.5;225;232.5;240;247.5;255;262.5;0" keyTimes="0;0.1527;0.1555;0.1583;0.161;0.1638;0.1665;0.1692;0.172;0.1748;0.1775;0.1802;0.183;0.1857;0.1885;0.1913;0.194;0.1968;0.1995;0.2022;0.205;0.2078;0.2105;0.2132;0.216;0.2188;0.2215;0.2243;0.227;0.2297;0.2325;0.2353;0.238;0.2407;0.2435;0.2462;0.34"/>
+      </rect>
+    </clipPath>
+
+    <clipPath id="cmd3Clip">
+      <rect x="52" y="236" width="0" height="24">
+        <animate attributeName="width" dur="20s" repeatCount="indefinite" calcMode="discrete" values="0;7.5;15;22.5;30;37.5;45;52.5;60;67.5;75;82.5;90;97.5;105;112.5;120;0" keyTimes="0;0.3628;0.3655;0.3683;0.371;0.3738;0.3765;0.3792;0.382;0.3848;0.3875;0.3902;0.393;0.3957;0.3985;0.4012;0.404;0.48"/>
+      </rect>
+    </clipPath>
+
+    <clipPath id="cmd4Clip">
+      <rect x="52" y="236" width="0" height="24">
+        <animate attributeName="width" dur="20s" repeatCount="indefinite" calcMode="discrete" values="0;7.5;15;22.5;30;37.5;45;52.5;60;67.5;75;82.5;90;97.5;105;112.5;120;127.5;135;142.5;150;157.5;165;0" keyTimes="0;0.5028;0.5055;0.5082;0.511;0.5138;0.5165;0.5192;0.522;0.5247;0.5275;0.5302;0.533;0.5357;0.5385;0.5413;0.544;0.5468;0.5495;0.5523;0.555;0.5577;0.5605;0.65"/>
+      </rect>
+    </clipPath>
+
+    <clipPath id="cmd5Clip">
+      <rect x="52" y="236" width="0" height="24">
+        <animate attributeName="width" dur="20s" repeatCount="indefinite" calcMode="discrete" values="0;7.5;15;22.5;30;37.5;45;52.5;60;67.5;75;82.5;90;97.5;105;112.5;120;127.5;135;142.5;150;157.5;165;172.5;180;187.5;195;202.5;210;217.5;225;232.5;240;247.5;255;262.5;270;277.5;285;292.5;300;307.5;315;322.5;330;337.5;345;352.5;360;367.5;375;382.5;390;397.5;405;412.5;420;427.5;435;442.5;450;457.5;465;472.5;480;487.5;495;502.5;510;0" keyTimes="0;0.6727;0.6755;0.6783;0.681;0.6838;0.6865;0.6893;0.692;0.6947;0.6975;0.7003;0.703;0.7057;0.7085;0.7112;0.714;0.7167;0.7195;0.7223;0.725;0.7278;0.7305;0.7333;0.736;0.7388;0.7415;0.7442;0.747;0.7498;0.7525;0.7552;0.758;0.7608;0.7635;0.7663;0.769;0.7718;0.7745;0.7772;0.78;0.7828;0.7855;0.7883;0.791;0.7937;0.7965;0.7993;0.802;0.8047;0.8075;0.8103;0.813;0.8158;0.8185;0.8213;0.824;0.8267;0.8295;0.8322;0.835;0.8377;0.8405;0.8433;0.846;0.8488;0.8515;0.8543;0.857;0.99"/>
+      </rect>
     </clipPath>
 
     <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -66,15 +96,8 @@
       0%, 49% { opacity: 1; }
       50%, 100% { opacity: 0; }
     }
-    .dot-pulse {
-      animation: pulse 2.4s ease-in-out infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.45; }
-    }
     @media (prefers-reduced-motion: reduce) {
-      .row, .beam, .cursor, .dot-pulse {
+      .row, .beam, .cursor {
         animation: none;
       }
       .beam {
@@ -107,7 +130,7 @@
     <text x="812" y="22" text-anchor="end" class="mono" font-size="10.5" letter-spacing="1.2" fill="#484f58">DON'T PANIC</text>
 
     <!-- Command prompt -->
-    <text x="36" y="66" class="mono" font-size="13.5" xml:space="preserve"><tspan fill="#3fb950">$</tspan><tspan fill="#e6edf3"> towel --harness agy -y</tspan></text>
+    <text x="36" y="66" class="mono" font-size="13.5" xml:space="preserve"><tspan fill="#3fb950">$</tspan><tspan fill="#e6edf3"> towel</tspan></text>
 
     <!-- Animated ANSI Shadow ASCII logo -->
     <g class="logo">
@@ -120,10 +143,19 @@
     </g>
 
     <!-- Tagline -->
-    <text x="420" y="224" text-anchor="middle" class="mono" font-size="13" fill="#8b949e">single-dev  &#183;  local-only  &#183;  agy / opencode / claude</text>
+    <text x="420" y="224" text-anchor="middle" class="mono" font-size="13" fill="#8b949e">for Antigravity  &#183;  OpenCode  &#183;  Claude Code</text>
 
-    <!-- Bottom status line -->
-    <circle cx="40" cy="248" r="3.5" fill="#3fb950" class="dot-pulse"/>
-    <text x="52" y="252" class="mono" font-size="12" fill="#8b949e" xml:space="preserve">.towel: notes.md  |  AGENTS.md + .agents  |  v20.1 <tspan fill="#3fb950" class="cursor">&#9608;</tspan></text>
+    <!-- Animated slash commands -->
+    <g class="mono" font-size="12.5">
+      <text x="36" y="252" fill="#3fb950">&gt;</text>
+      <text x="52" y="252" xml:space="preserve" clip-path="url(#cmd1Clip)"><tspan fill="#79c0ff" textLength="105">/towel-explore</tspan></text>
+      <text x="52" y="252" xml:space="preserve" clip-path="url(#cmd2Clip)"><tspan fill="#79c0ff" textLength="82.5">/towel-task</tspan><tspan fill="#e6edf3" textLength="180"> make submit button blue</tspan></text>
+      <text x="52" y="252" xml:space="preserve" clip-path="url(#cmd3Clip)"><tspan fill="#79c0ff" textLength="82.5">/towel-task</tspan><tspan fill="#e6edf3" textLength="37.5"> list</tspan></text>
+      <text x="52" y="252" xml:space="preserve" clip-path="url(#cmd4Clip)"><tspan fill="#79c0ff" textLength="37.5">/goal</tspan><tspan fill="#e6edf3" textLength="127.5"> do "blue-button"</tspan></text>
+      <text x="52" y="252" xml:space="preserve" clip-path="url(#cmd5Clip)"><tspan fill="#e6edf3" textLength="67.5">refactor </tspan><tspan fill="#79c0ff" textLength="67.5">@main.cpp</tspan><tspan fill="#e6edf3" textLength="375"> into sub-classes and add clang-tidy check for all</tspan></text>
+      <rect x="52" y="241" width="7.5" height="13.5" fill="#3fb950" class="cursor">
+        <animate attributeName="x" dur="20s" repeatCount="indefinite" calcMode="discrete" values="52;59.5;67;74.5;82;89.5;97;104.5;112;119.5;127;134.5;142;149.5;157;52;59.5;67;74.5;82;89.5;97;104.5;112;119.5;127;134.5;142;149.5;157;164.5;172;179.5;187;194.5;202;209.5;217;224.5;232;239.5;247;254.5;262;269.5;277;284.5;292;299.5;307;314.5;52;59.5;67;74.5;82;89.5;97;104.5;112;119.5;127;134.5;142;149.5;157;164.5;172;52;59.5;67;74.5;82;89.5;97;104.5;112;119.5;127;134.5;142;149.5;157;164.5;172;179.5;187;194.5;202;209.5;217;52;59.5;67;74.5;82;89.5;97;104.5;112;119.5;127;134.5;142;149.5;157;164.5;172;179.5;187;194.5;202;209.5;217;224.5;232;239.5;247;254.5;262;269.5;277;284.5;292;299.5;307;314.5;322;329.5;337;344.5;352;359.5;367;374.5;382;389.5;397;404.5;412;419.5;427;434.5;442;449.5;457;464.5;472;479.5;487;494.5;502;509.5;517;524.5;532;539.5;547;554.5;562;52" keyTimes="0;0.0128;0.0155;0.0182;0.021;0.0238;0.0265;0.0292;0.032;0.0348;0.0375;0.0402;0.043;0.0457;0.0485;0.13;0.1527;0.1555;0.1583;0.161;0.1638;0.1665;0.1692;0.172;0.1748;0.1775;0.1802;0.183;0.1857;0.1885;0.1913;0.194;0.1968;0.1995;0.2022;0.205;0.2078;0.2105;0.2132;0.216;0.2188;0.2215;0.2243;0.227;0.2297;0.2325;0.2353;0.238;0.2407;0.2435;0.2462;0.34;0.3628;0.3655;0.3683;0.371;0.3738;0.3765;0.3792;0.382;0.3848;0.3875;0.3902;0.393;0.3957;0.3985;0.4012;0.404;0.48;0.5028;0.5055;0.5082;0.511;0.5138;0.5165;0.5192;0.522;0.5247;0.5275;0.5302;0.533;0.5357;0.5385;0.5413;0.544;0.5468;0.5495;0.5523;0.555;0.5577;0.5605;0.65;0.6727;0.6755;0.6783;0.681;0.6838;0.6865;0.6893;0.692;0.6947;0.6975;0.7003;0.703;0.7057;0.7085;0.7112;0.714;0.7167;0.7195;0.7223;0.725;0.7278;0.7305;0.7333;0.736;0.7388;0.7415;0.7442;0.747;0.7498;0.7525;0.7552;0.758;0.7608;0.7635;0.7663;0.769;0.7718;0.7745;0.7772;0.78;0.7828;0.7855;0.7883;0.791;0.7937;0.7965;0.7993;0.802;0.8047;0.8075;0.8103;0.813;0.8158;0.8185;0.8213;0.824;0.8267;0.8295;0.8322;0.835;0.8377;0.8405;0.8433;0.846;0.8488;0.8515;0.8543;0.857;0.99"/>
+      </rect>
+    </g>
   </g>
 </svg>
